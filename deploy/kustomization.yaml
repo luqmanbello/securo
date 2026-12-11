@@ -14,20 +14,14 @@ labels:
       app.kubernetes.io/managed-by: argocd
     includeSelectors: true
 
-# charts/securo/templates/backend/job-migration.yaml ships as a Helm hook
-# (`helm.sh/hook: post-install,post-upgrade`), which means nothing once
-# `helm template` has flattened it into manifests.yaml and Argo CD is
-# syncing it as a plain Kustomize-sourced resource -- Argo only interprets
-# `helm.sh/hook` when an Application's source is itself a Helm chart, not a
-# directory it runs Kustomize over.
-#
-# Left alone, that makes the second-ever sync fail outright: batch/v1 Job
-# .spec.template is immutable, so re-applying `securo-migration` with a new
-# image digest errors instead of updating, and the whole sync gets stuck
-# behind it. This patch adds Argo's own Sync-hook annotations so Argo
-# deletes and recreates the Job on every sync instead of trying to patch it
-# in place -- BeforeHookCreation deletes the previous run's Job first, which
-# is what makes the immutable field a non-issue.
+# The migration Job used to ship as a Helm hook, which Argo ignores in a
+# Kustomize source, so a patch here made it an Argo Sync hook. Since upstream
+# v0.25.0 it is a plain Job named after a hash of its pod template: a new
+# release is a new Job, and the Deployments' wait-for-schema init containers
+# hold them until it has run. The hook patch is gone. A kustomize patch does
+# not change that hash, so a fix to the Job's pod template under the same
+# release needs the old Job deleted by hand (batch/v1 Job templates are
+# immutable).
 #
 # There are deliberately NO imagePullSecrets here. Both images are public
 # (verified 2026-08-25 by anonymous token pull against ghcr.io: HTTP 200 with
@@ -99,16 +93,6 @@ patches:
             backendRefs:
               - name: securo-frontend
                 port: 3000
-  - target:
-      kind: Job
-      name: securo-migration
-    patch: |-
-      - op: add
-        path: /metadata/annotations/argocd.argoproj.io~1hook
-        value: Sync
-      - op: add
-        path: /metadata/annotations/argocd.argoproj.io~1hook-delete-policy
-        value: BeforeHookCreation
 
 # --- Credential split, per homelab-security's contract -----------------------
 #
@@ -199,9 +183,13 @@ patches:
         value:
           secretRef:
             name: securo-openexchangerates
+  # Since upstream v0.25.0 the Job's name carries a hash of its pod template
+  # (securo-migration-<hash>), so the target is a pattern. It is a plain
+  # resource now, not a hook: the wait-for-schema init containers hold the
+  # Deployments until it has run.
   - target:
       kind: Job
-      name: securo-migration
+      name: securo-migration-.*
     patch: |-
       - op: add
         path: /spec/template/spec/containers/0/envFrom/-
@@ -214,6 +202,45 @@ patches:
     patch: |-
       - op: add
         path: /spec/template/spec/containers/0/envFrom/-
+        value:
+          secretRef:
+            name: securo-postgres
+  # Since upstream v0.25.0 every backend Deployment starts with a
+  # wait-for-schema init container that reads the database too, so it needs
+  # DATABASE_URL as well; without it, it waits on localhost forever.
+  - target:
+      kind: Deployment
+      name: securo-backend
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/envFrom/-
+        value:
+          secretRef:
+            name: securo-postgres
+  - target:
+      kind: Deployment
+      name: securo-beat
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/envFrom/-
+        value:
+          secretRef:
+            name: securo-postgres
+  - target:
+      kind: Deployment
+      name: securo-worker
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/envFrom/-
+        value:
+          secretRef:
+            name: securo-postgres
+  - target:
+      kind: Deployment
+      name: securo-mcp-server
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/envFrom/-
         value:
           secretRef:
             name: securo-postgres
