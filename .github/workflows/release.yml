@@ -193,10 +193,13 @@ jobs:
           # one step over. An absolute assertion about something the owner can
           # toggle is a trap whichever way it points; that applies to counting
           # containers as much as to asserting a route.
+          # Each backend Deployment has the app container plus a
+          # wait-for-schema init container (upstream v0.25.0), and the
+          # migration Job has one: 4 x 2 + 1 with mcp-server, 3 x 2 + 1 without.
           if grep -q "component: mcp-server" deploy/manifests.yaml; then
-            backend_expected=5
+            backend_expected=9
           else
-            backend_expected=4
+            backend_expected=7
           fi
           backend_before=$(grep -c "image: \"${BACKEND_IMAGE}:" deploy/manifests.yaml || true)
           if [[ "$backend_before" -ne "$backend_expected" ]]; then
