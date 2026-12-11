@@ -422,7 +422,8 @@ TASK_MODULES = sorted(
 
 @pytest.mark.parametrize("path", TASK_MODULES, ids=lambda path: path.stem)
 def test_every_job_module_takes_its_sessions_by_workspace(path):
-    assert re.search(r"await (workspace_makers|maker_for_row)\(", path.read_text())
+    # scoped_maker: a fork job that is handed its workspace id (categorize_tasks).
+    assert re.search(r"await (workspace_makers|maker_for_row)\(|scoped_maker\(", path.read_text())
 
 
 JOBS = [

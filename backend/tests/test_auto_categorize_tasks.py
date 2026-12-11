@@ -7,7 +7,7 @@ import pytest
 from app.tasks import categorize_tasks, sync_tasks
 
 # The stale-connection query's row: unpacks like a tuple, reads like a Row.
-_Row = namedtuple("_Row", "id user_id last_sync_at settings")
+_Row = namedtuple("_Row", "id user_id last_sync_at settings provider", defaults=("enable_banking",))
 
 
 def test_task_returns_the_service_result_stamped_with_its_workspace(monkeypatch):

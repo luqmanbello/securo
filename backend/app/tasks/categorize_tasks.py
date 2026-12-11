@@ -25,11 +25,15 @@ def _make_session_maker():
 
 
 async def _run(workspace_id: uuid.UUID, user_id: uuid.UUID) -> dict:
+    from app.core.row_security import enabled, scoped_maker
     from app.services.auto_categorize_service import auto_categorize_workspace
 
     engine, session_maker = _make_session_maker()
     try:
-        async with session_maker() as session:
+        # The job is handed its workspace, so with row security on every
+        # session is bound to that one workspace, like the other jobs.
+        maker = scoped_maker(session_maker, workspace_id) if enabled() else session_maker
+        async with maker() as session:
             result = await auto_categorize_workspace(session, workspace_id, user_id)
             return result.as_dict()
     finally:
