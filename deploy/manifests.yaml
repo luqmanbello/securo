@@ -5,10 +5,10 @@ kind: ServiceAccount
 metadata:
   name: securo
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
 automountServiceAccountToken: 
 
@@ -20,18 +20,20 @@ kind: ConfigMap
 metadata:
   name: securo-config
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
 data:
   FRONTEND_URL: "https://securo.local.luqmanlabs.com"
   BACKUP_STORAGE_SHARED: "false"
+  DB_JIT: "off"
   PLUGGY_OAUTH_REDIRECT_URI: "https://securo.local.luqmanlabs.com/oauth/callback"
   ENABLE_BANKING_OAUTH_REDIRECT_URI: "https://securo.local.luqmanlabs.com/oauth/callback"
   ACCESSBANK_ENABLED: "true"
   ACCESSBANK_IMPORT_CURRENCIES: "USD"
+  ACCOUNT_MANAGEMENT_URL: ""
   AGENTS_BUILTIN_MCP_URL: "http://securo-mcp-server:8765/mcp"
   AGENTS_DEFAULT_MODEL: ""
   AGENTS_DEFAULT_PROVIDER: "ollama"
@@ -63,6 +65,7 @@ data:
   OIDC_SCOPES: "openid email profile"
   OIDC_SYNC_ROLES: "false"
   OIDC_WORKSPACE_ROLE_MAP: ""
+  PLUGGY_WEBHOOK_ROTATING: "false"
   PLUGINS_ENABLED: "false"
   PLUGINS_INDEX_URL: "https://plugins.usesecuro.com/v1/index.json"
   REDIS_URL: "redis://securo-redis-master:6379/0"
@@ -77,6 +80,7 @@ data:
   STORAGE_S3_REGION: ""
   SUPPORTED_CURRENCIES: "USD,EUR,GBP,BRL,CAD,AUD,CHF,ARS,JPY,MXN,INR,SEK,DKK,NOK,PLN,CZK,HUF,RON,CRC,IDR,COP,CLP,DOP,RUB,GTQ,PHP,UAH,NZD,VND,SGD,NGN"
   TESOURO_DIRETO_ENABLED: "true"
+  TRUSTED_PROXY_HOPS: "1"
 
 ---
 # Source: securo/templates/frontend/configmap-nginx.yaml
@@ -85,10 +89,10 @@ kind: ConfigMap
 metadata:
   name: securo-frontend-nginx
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: frontend
 data:
@@ -132,9 +136,14 @@ data:
             proxy_set_header X-Forwarded-Proto $scheme;
         }
 
-        # Never cache index.html so new deployments are always picked up immediately
+        # Never cache index.html so new deployments are always picked up immediately.
+        # The SPA fallback below reaches this block through an internal redirect,
+        # and add_header here replaces the fallback's, so every app route served as
+        # index.html (/transactions, /accounts/...) gets its noindex from here.
+        # Mirrors frontend/default.conf.template.
         location = /index.html {
             add_header Cache-Control "no-store, no-cache, must-revalidate";
+            add_header X-Robots-Tag "noindex, nofollow" always;
             try_files $uri =404;
         }
 
@@ -145,8 +154,31 @@ data:
             try_files $uri =404;
         }
 
+        # Content-hashed JS/CSS chunks never change at a given URL, so they are
+        # cached for a year; a missing one is a 404, never the SPA shell.
+        # Mirrors frontend/default.conf.template. The PDF.js worker is .mjs, which
+        # mime.types lacks; a types block replaces the inherited map, so the
+        # stock one is included first.
+        location /static/ {
+            include /etc/nginx/mime.types;
+            types { text/javascript mjs; }
+            add_header Cache-Control "public, max-age=31536000, immutable";
+            try_files $uri =404;
+        }
+
+        # The entry page stays indexable; every other app route (accounts,
+        # transactions, settings...) is private data and gets noindex, so a URL
+        # that leaks into a search engine is dropped from its index. try_files
+        # serves the file here without a redirect, so this block needs the same
+        # no-cache header as /index.html. Mirrors frontend/default.conf.template.
+        location = / {
+            add_header Cache-Control "no-store, no-cache, must-revalidate";
+            try_files /index.html =404;
+        }
+
         # SPA fallback — serve index.html for all non-file routes
         location / {
+            add_header X-Robots-Tag "noindex, nofollow" always;
             try_files $uri $uri/ /index.html;
         }
     }
@@ -158,10 +190,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: securo-agent-embedding-models
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   accessModes:
@@ -177,10 +209,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: securo-agent-knowledge
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   accessModes:
@@ -196,10 +228,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: securo-attachments
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   accessModes:
@@ -215,10 +247,10 @@ kind: Service
 metadata:
   name: securo-backend
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: backend
 spec:
@@ -240,10 +272,10 @@ kind: Service
 metadata:
   name: securo-frontend
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: frontend
 spec:
@@ -265,10 +297,10 @@ kind: Service
 metadata:
   name: securo-mcp-server
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: mcp-server
 spec:
@@ -290,10 +322,10 @@ kind: Service
 metadata:
   name: securo-postgresql
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: postgresql
 spec:
@@ -315,10 +347,10 @@ kind: Service
 metadata:
   name: securo-redis-master
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: redis
 spec:
@@ -340,10 +372,10 @@ kind: Deployment
 metadata:
   name: securo-backend
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: backend
 spec:
@@ -356,15 +388,39 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 87935e62548107e1acba846c036ea03a07019b1ffb38ec2035fc9e829b519777
+        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
         app.kubernetes.io/component: backend
     spec:
+      initContainers:
+        - name: wait-for-schema
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until alembic current --check-heads; do
+                echo "The database is not at this image's migration head yet; waiting for the migration Job..."
+                sleep 5
+              done
+          envFrom:
+            - configMapRef:
+                name: securo-config
+            - secretRef:
+                name: securo-runtime
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
       containers:
         - name: backend
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:3197ad25e175c0076770e014d9c4fcbc70b08b295c276debd0937f73c0d495fc"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
           imagePullPolicy: IfNotPresent
           command:
             - uvicorn
@@ -426,10 +482,10 @@ kind: Deployment
 metadata:
   name: securo-beat
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: celery-beat
 spec:
@@ -442,15 +498,39 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 87935e62548107e1acba846c036ea03a07019b1ffb38ec2035fc9e829b519777
+        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
         app.kubernetes.io/component: celery-beat
     spec:
+      initContainers:
+        - name: wait-for-schema
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until alembic current --check-heads; do
+                echo "The database is not at this image's migration head yet; waiting for the migration Job..."
+                sleep 5
+              done
+          envFrom:
+            - configMapRef:
+                name: securo-config
+            - secretRef:
+                name: securo-runtime
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
       containers:
         - name: celery-beat
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:3197ad25e175c0076770e014d9c4fcbc70b08b295c276debd0937f73c0d495fc"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
           imagePullPolicy: IfNotPresent
           command:
             - celery
@@ -495,10 +575,10 @@ kind: Deployment
 metadata:
   name: securo-frontend
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: frontend
 spec:
@@ -511,8 +591,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 87935e62548107e1acba846c036ea03a07019b1ffb38ec2035fc9e829b519777
-        checksum/nginx-config: 8dcc01e24a28fae6b4d8501bbdb030720045917e30c1cb7d75bb00659f660718
+        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
+        checksum/nginx-config: 31bc339284bdaebb325c729364fe28386a593a7827aee5c97ef5c04564919594
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -520,7 +600,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: "ghcr.io/luqmanbello/securo-frontend@sha256:2174736b7c3b2d97c3dcc6ce4a72952205aa937ea3053032b062ff2124aa1948"
+          image: "ghcr.io/luqmanbello/securo-frontend@sha256:3dd657c39a094a51fbd131edc0dd38c20b015bc506fc5bc84e7652df97260c53"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -579,10 +659,10 @@ kind: Deployment
 metadata:
   name: securo-mcp-server
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: mcp-server
 spec:
@@ -599,9 +679,33 @@ spec:
         app.kubernetes.io/instance: securo
         app.kubernetes.io/component: mcp-server
     spec:
+      initContainers:
+        - name: wait-for-schema
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until alembic current --check-heads; do
+                echo "The database is not at this image's migration head yet; waiting for the migration Job..."
+                sleep 5
+              done
+          envFrom:
+            - configMapRef:
+                name: securo-config
+            - secretRef:
+                name: securo-runtime
+          resources:
+            limits:
+              cpu: 300m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
       containers:
         - name: mcp-server
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:3197ad25e175c0076770e014d9c4fcbc70b08b295c276debd0937f73c0d495fc"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
           imagePullPolicy: IfNotPresent
           command:
             - uvicorn
@@ -663,10 +767,10 @@ kind: Deployment
 metadata:
   name: securo-worker
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: celery-worker
 spec:
@@ -679,15 +783,39 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 87935e62548107e1acba846c036ea03a07019b1ffb38ec2035fc9e829b519777
+        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
         app.kubernetes.io/component: celery-worker
     spec:
+      initContainers:
+        - name: wait-for-schema
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until alembic current --check-heads; do
+                echo "The database is not at this image's migration head yet; waiting for the migration Job..."
+                sleep 5
+              done
+          envFrom:
+            - configMapRef:
+                name: securo-config
+            - secretRef:
+                name: securo-runtime
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
       containers:
         - name: celery-worker
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:3197ad25e175c0076770e014d9c4fcbc70b08b295c276debd0937f73c0d495fc"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
           imagePullPolicy: IfNotPresent
           command:
             - celery
@@ -733,10 +861,10 @@ kind: StatefulSet
 metadata:
   name: securo-postgresql
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: postgresql
 spec:
@@ -758,6 +886,9 @@ spec:
         - name: postgresql
           image: "docker.io/pgvector/pgvector:pg16"
           imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - jit=off
           ports:
             - name: tcp-postgresql
               containerPort: 5432
@@ -790,10 +921,10 @@ kind: StatefulSet
 metadata:
   name: securo-redis-master
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: redis
 spec:
@@ -835,56 +966,18 @@ spec:
             storage: 2Gi
 
 ---
-# Source: securo/templates/common/httproute.yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: securo
-  labels:
-    helm.sh/chart: securo-0.21.0
-    app.kubernetes.io/name: securo
-    app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
-    app.kubernetes.io/managed-by: Helm
-spec:
-  parentRefs:
-    - name: homelab
-      namespace: gateway-system
-      sectionName: local
-  hostnames:
-    - "securo.local.luqmanlabs.com"
-  rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /api
-      backendRefs:
-        - name: securo-backend
-          port: 8000
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
-        - name: securo-frontend
-          port: 3000
----
 # Source: securo/templates/backend/job-migration.yaml
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: securo-migration
+  name: securo-migration-f9bb9aed58
   labels:
-    helm.sh/chart: securo-0.21.0
+    helm.sh/chart: securo-0.25.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.21.0"
+    app.kubernetes.io/version: "0.25.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: migration
-  annotations:
-    "helm.sh/hook": post-install,post-upgrade
-    "helm.sh/hook-weight": "5"
-    "helm.sh/hook-delete-policy": hook-succeeded
 spec:
   template:
     metadata:
@@ -896,7 +989,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migration
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:3197ad25e175c0076770e014d9c4fcbc70b08b295c276debd0937f73c0d495fc"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -926,3 +1019,37 @@ spec:
               cpu: 100m
               memory: 256Mi
 
+---
+# Source: securo/templates/common/httproute.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: securo
+  labels:
+    helm.sh/chart: securo-0.25.0
+    app.kubernetes.io/name: securo
+    app.kubernetes.io/instance: securo
+    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway-system
+      sectionName: local
+  hostnames:
+    - "securo.local.luqmanlabs.com"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: securo-backend
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: securo-frontend
+          port: 3000
