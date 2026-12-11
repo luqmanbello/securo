@@ -10,6 +10,19 @@ class PluginFieldRead(BaseModel):
     label: dict[str, str]
     secret: bool
     required: bool
+    type: Literal["text", "file"] = "text"
+    accept: list[str] = Field(default=[], description="For a file: the extensions it takes; empty for any.")
+    max_kb: int = Field(default=512, description="For a file: the largest it takes, in KB.")
+
+
+class PluginRoutineRead(BaseModel):
+    """A routine an integration runs on its own schedule (ADR 0035)."""
+
+    key: str
+    name: dict[str, str]
+    description: dict[str, str] | None = None
+    every_minutes: int
+    timeout_seconds: int | None = None
 
 
 class PluginIntegrationRead(BaseModel):
@@ -19,6 +32,7 @@ class PluginIntegrationRead(BaseModel):
     auth: Literal["credentials", "oauth", "none"]
     fields: list[PluginFieldRead] = []
     sync_minutes: int | None = None
+    routines: list[PluginRoutineRead] = []
     provides: list[str] | None = Field(
         default=None, description="Records it syncs as a connected bank: accounts, transactions, bills, holdings, trades."
     )
@@ -50,10 +64,17 @@ class PluginReportDefinitionRead(BaseModel):
     name: dict[str, str]
     description: dict[str, str] | None = None
     code: bool = False
-    inputs: list[Literal["transactions", "accounts", "categories"]] = []
+    inputs: list[Literal["transactions", "accounts", "categories", "goals"]] = []
     measure: Literal["expenses", "income", "net"]
     group_by: Literal["category", "category_group", "payee", "account", "month"] | None = None
     chart: Literal["bar", "line", "area", "pie", "table"]
+
+
+class PluginWidgetDefinitionRead(PluginReportDefinitionRead):
+    """A dashboard widget a plugin adds to the library (ADR 0034): a report sized for a card."""
+
+    width: Literal["third", "half", "two_thirds", "full"] = "half"
+    period: Literal["month", "year_to_date", "last_12_months"] = "month"
 
 
 class InstalledPluginRead(BaseModel):
@@ -72,6 +93,7 @@ class InstalledPluginRead(BaseModel):
     )
     themes: list[PluginThemeRead] = Field(default=[], description="Themes it adds to the library.")
     reports: list[PluginReportDefinitionRead] = Field(default=[], description="Reports it adds to the library.")
+    widgets: list[PluginWidgetDefinitionRead] = Field(default=[], description="Dashboard widgets it adds to the library.")
 
 
 class PluginCatalogRead(BaseModel):
@@ -147,10 +169,14 @@ class PluginContentsRead(BaseModel):
     categories: list[PluginCategoryRead]
     rules: list[PluginRuleRead]
     integrations: list[PluginIntegrationRead] = []
+    mcp_servers: list[dict[str, Any]] = Field(
+        default=[], description="MCP servers for the agents (ADR 0069): key, name, description, host."
+    )
     network: list[PluginHostRead] = []
     api_scopes: list[PluginScopeRead] = []
     themes: list[PluginThemeRead] = []
     reports: list[PluginReportDefinitionRead] = []
+    widgets: list[PluginWidgetDefinitionRead] = []
 
 
 class PluginDetailRead(BaseModel):
@@ -221,6 +247,13 @@ class PluginCodeConsentRead(BaseModel):
     connections: int = Field(description="Connections in this workspace; removed along with the plugin.")
     drops_code: bool = Field(default=False, description="An update to a version without code: connections go too.")
     unlinks: int = Field(default=0, description="Bank connections the change ends; their accounts stay, as manual ones.")
+    mcp_servers: list[dict[str, Any]] | None = Field(
+        default=None, description="MCP servers the agents would call, and on which host (ADR 0069)."
+    )
+    runs_code: bool = Field(default=True, description="False when the plugin only describes MCP servers.")
+    removed_mcp_servers: list[dict[str, Any]] | None = Field(
+        default=None, description="On an update: MCP servers the new version no longer brings."
+    )
 
 
 class PluginConnectionRead(BaseModel):
@@ -239,6 +272,19 @@ class PluginConnectionRead(BaseModel):
     last_sync_at: datetime | None
     last_error: str | None
     created_at: datetime
+    routines: list["PluginConnectionRoutineRead"] = []
+
+
+class PluginConnectionRoutineRead(BaseModel):
+    """How one routine of a connection last ran. Its state stays with the plugin."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str = Field(validation_alias="routine")
+    every_minutes: int
+    last_run_at: datetime | None
+    last_error: str | None
+    failures: int
 
 
 class PluginConnectionCreate(BaseModel):
@@ -275,3 +321,4 @@ class PluginApplyRequest(BaseModel):
 
 
 PluginPlanRead.model_rebuild()
+PluginConnectionRead.model_rebuild()

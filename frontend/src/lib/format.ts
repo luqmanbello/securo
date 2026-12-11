@@ -82,6 +82,7 @@ const CURRENCY_LOCALE: Record<string, string> = {
   ZAR: 'en-ZA',
   GEL: 'en-GE',
   ILS: 'en-IL',
+  TZS: 'en-TZ',
 }
 
 /**
@@ -232,6 +233,27 @@ export function formatCurrency(
 }
 
 /**
+ * An asset quantity in the account's language, up to the 8 decimals the
+ * backend keeps: "0,00000001" in pt-BR, "0.00000001" in en. Interpolating the
+ * number raw gave "1e-8" below 0.000001 and always used a dot. No thousands
+ * grouping, so whole and two-decimal quantities read as they did before.
+ */
+export function formatUnits(value: number, locale = 'en-US'): string {
+  return ltrAmount(
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 8, useGrouping: false }).format(value),
+  )
+}
+
+/**
+ * An asset quantity as a number input's value: dot decimal, no exponent.
+ * `String(1e-8)` is "1e-8", which a number input accepts and shows as is.
+ */
+export function unitsInputValue(value: number | null | undefined): string {
+  if (value == null) return ''
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 8, useGrouping: false }).format(value)
+}
+
+/**
  * Format a value as currency in compact notation ("-R$340 mil", "$1.2M").
  *
  * Chart axes give a tick a fixed width, and a full amount outgrows it as soon
@@ -327,11 +349,13 @@ export function formatAmountInput(
   value: number,
   locale = 'en-US',
   maximumFractionDigits = 2,
+  minimumFractionDigits = 0,
 ): string {
   try {
     return new Intl.NumberFormat(locale, {
       useGrouping: false,
       maximumFractionDigits,
+      minimumFractionDigits,
     }).format(value)
   } catch {
     return value.toFixed(2)

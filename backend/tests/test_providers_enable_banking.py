@@ -33,7 +33,10 @@ from app.providers.enable_banking import (
     _account_identifier,
     _entry_reference_external_id,
     _map_cash_account_type,
+    _repeat_external_id,
     _txn_fingerprint,
+    dated_by_booking_only,
+    entry_date,
 )
 from app.providers.psu import PsuContext, psu_present
 
@@ -560,6 +563,27 @@ async def test_card_balance_without_a_usable_amount_does_not_hide_the_other_type
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("balances,expected", [
+    # bunq calls its current and savings accounts CARD and reports only ITAV.
+    ([_balance("ITAV", "812.50")], "812.50"),
+    ([_balance("CLBD", "-100.00"), _balance("ITAV", "4900.00")], "-100.00"),
+])
+async def test_card_also_carries_the_reading_of_a_non_card_account(
+    eb_keys, balances, expected
+):
+    """A CARD account may be stored as another type, which the sync keeps over
+    the bank's label. Such a row reads its balance as every non-card account
+    does, so the card reading travels with that one."""
+    provider = EnableBankingProvider()
+    handler = _card_bank(balances)
+
+    with _patch_client(provider, handler):
+        accounts = await provider.get_accounts(_card_credentials())
+
+    assert accounts[0].non_card_balance == Decimal(expected)
+
+
+@pytest.mark.asyncio
 async def test_background_sync_does_not_claim_a_cached_credit_limit(eb_keys):
     """A background sync reads the cached details and never calls /details. It
     reports the free credit and no limit, so the debt is stated against the
@@ -820,7 +844,7 @@ async def test_get_transactions_default_window_is_90_days_inclusive(eb_keys):
         await provider.get_transactions(_CREDENTIALS, "acc-1")
 
     assert len(requests) == 1
-    assert requests[0].url.params["date_to"] == date.today().isoformat()
+    assert requests[0].url.params["date_to"] == _utc_today().isoformat()
     assert requests[0].url.params.get("strategy") is None
     assert _span_days(requests[0]) == DEFAULT_HISTORY_DAYS == 90
 
@@ -1495,6 +1519,45 @@ def test_build_transaction_description_prefers_remittance_over_counterparty():
     assert tx.description == "Order #12345"
 
 
+@pytest.mark.parametrize(
+    "remittance",
+    [
+        ["mandatereference:,creditorid:,remittanceinformation:KAUFUMSATZ 23.11 Google Pay"],
+        ["mandatereference:4M5J,creditorid:DE98ZZZ09999999999,remittanceinformation:KAUFUMSATZ 23.11 Google Pay"],
+        ["MandateReference:,CreditorId:,", "RemittanceInformation:KAUFUMSATZ 23.11 Google Pay"],
+        ["mandatereference:ABC,DEF,creditorid:DE98ZZZ09999999999,remittanceinformation:KAUFUMSATZ 23.11 Google Pay"],
+    ],
+)
+def test_build_transaction_description_strips_ing_sepa_key_prefix(remittance):
+    # Issue #1882: ING Germany sends its SEPA fields as key prefixes in the
+    # remittance text; the description keeps only the remittance part.
+    provider = EnableBankingProvider()
+    raw = {
+        "transaction_amount": {"amount": "15.00", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "booking_date": "2026-08-20",
+        "remittance_information": remittance,
+        "creditor": {"name": "Example Merchant"},
+    }
+    tx = provider._build_transaction("acc-1", raw, "posted", "auto")
+    assert tx is not None
+    assert tx.description == "KAUFUMSATZ 23.11 Google Pay"
+
+
+def test_build_transaction_description_empty_ing_remittance_falls_back():
+    provider = EnableBankingProvider()
+    raw = {
+        "transaction_amount": {"amount": "15.00", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "booking_date": "2026-08-20",
+        "remittance_information": ["mandatereference:,creditorid:,remittanceinformation:"],
+        "creditor": {"name": "Example Merchant"},
+    }
+    tx = provider._build_transaction("acc-1", raw, "posted", "auto")
+    assert tx is not None
+    assert tx.description == "Example Merchant"
+
+
 def test_build_transaction_description_prefers_additional_information_over_counterparty():
     provider = EnableBankingProvider()
     raw = {
@@ -1623,13 +1686,103 @@ def test_build_transaction_prefers_transaction_date_over_booking_date():
     assert tx.raw_data["booking_date"] == "2026-09-02"
 
 
-def test_build_transaction_falls_back_to_booking_date_without_transaction_date():
+def test_build_transaction_takes_earlier_value_date_without_transaction_date():
+    """#664: a card purchase on Saturday is booked on Monday.
+
+    The fixture mirrors an OTP banka (Slovenia) card entry: the bank sends no
+    transaction date, the value date is the day of the purchase and the
+    booking date is the next working day.
+    """
+    provider = EnableBankingProvider()
+    raw = {
+        "transaction_amount": {"amount": "3.81", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "booking_date": "2026-11-23",
+        "value_date": "2026-11-21",
+        "transaction_date": None,
+    }
+    tx = provider._build_transaction("acc-1", raw, "posted", "auto")
+    assert tx is not None
+    assert tx.date == date(2026, 11, 21)
+
+
+def test_build_transaction_keeps_a_month_end_purchase_in_its_month():
+    """A card purchase on Saturday 31 October is booked on Monday 2 November.
+
+    Dated by the booking date it moved into November's spending; the value
+    date keeps it in October.
+    """
+    provider = EnableBankingProvider()
+    raw = {
+        "transaction_amount": {"amount": "12.40", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "booking_date": "2026-11-02",
+        "value_date": "2026-10-31",
+        "transaction_date": None,
+    }
+    tx = provider._build_transaction("acc-1", raw, "posted", "auto")
+    assert tx is not None
+    assert tx.date == date(2026, 10, 31)
+
+
+def test_build_transaction_keeps_booking_date_before_a_later_value_date():
+    """A value date after the booking date is not the day the entry happened.
+
+    Banks set one for interest on a card statement or a forward-dated credit,
+    so the earlier booking date stays the date.
+    """
+    provider = EnableBankingProvider()
+    raw = {
+        "transaction_amount": {"amount": "20.00", "currency": "EUR"},
+        "credit_debit_indicator": "CRDT",
+        "booking_date": "2026-09-02",
+        "value_date": "2026-09-04",
+    }
+    tx = provider._build_transaction("acc-1", raw, "posted", "auto")
+    assert tx is not None
+    assert tx.date == date(2026, 9, 2)
+
+
+@pytest.mark.parametrize(
+    "value_date",
+    ["0001-01-01", "1970-01-01", "2026-08-25"],
+    ids=["year-one", "epoch", "weeks-before-booking"],
+)
+def test_entry_date_keeps_booking_date_over_an_implausible_value_date(value_date):
+    """A placeholder value date, or one weeks before the booking date, is not
+    the day the entry happened, so the booking date stays."""
+    raw = {"booking_date": "2026-09-02", "value_date": value_date, "transaction_date": None}
+    assert entry_date(raw) == date(2026, 9, 2)
+
+
+def test_entry_date_takes_value_date_when_booking_date_is_a_placeholder():
+    raw = {"booking_date": "1970-01-01", "value_date": "2026-09-01"}
+    assert entry_date(raw) == date(2026, 9, 1)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ({"booking_date": "2026-09-02"}, True),
+        ({"booking_date": "2026-09-02", "value_date": "1970-01-01"}, True),
+        ({"booking_date": "2026-09-02", "value_date": "2026-09-01"}, False),
+        ({"booking_date": "2026-09-02", "transaction_date": "2026-08-31"}, False),
+    ],
+    ids=["booking-only", "placeholder-value-date", "value-date", "transaction-date"],
+)
+def test_dated_by_booking_only(raw, expected):
+    """A placeholder date is no date of the entry's own."""
+    assert dated_by_booking_only(raw) is expected
+
+
+def test_build_transaction_falls_back_to_booking_date_alone():
     provider = EnableBankingProvider()
     raw = {
         "transaction_amount": {"amount": "20.00", "currency": "EUR"},
         "credit_debit_indicator": "DBIT",
         "booking_date": "2026-09-02",
-        "value_date": "2026-09-01",
+        "value_date": None,
+        "transaction_date": None,
     }
     tx = provider._build_transaction("acc-1", raw, "posted", "auto")
     assert tx is not None
@@ -1977,7 +2130,8 @@ async def test_get_transactions_drops_pending_twin_of_a_booked_entry(eb_keys):
             {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
         )
 
-    assert [(t.status, t.date) for t in txns] == [("posted", date(2026, 5, 11))]
+    # Dated by its value date, the earlier of the booked entry's two dates.
+    assert [(t.status, t.date) for t in txns] == [("posted", date(2026, 5, 10))]
 
 
 @pytest.mark.asyncio
@@ -2019,6 +2173,36 @@ def _flat_entry(status: str, amount: str) -> dict:
         "credit_debit_indicator": "DBIT",
         "transaction_date": "2026-05-10",
     }
+
+
+@pytest.mark.asyncio
+async def test_get_transactions_maps_unreferenced_othr_entry_to_pending(eb_keys):
+    """BNP Paribas Fortis sends a card authorization as OTHR with no
+    entry_reference and books it a day later. Stored as posted, the hold
+    and the booked entry both stayed (#1918)."""
+    provider = EnableBankingProvider()
+    page = {
+        "transactions": [
+            _flat_entry("OTHR", "1.00"),
+            {**_flat_entry("OTHR", "2.00"), "entry_reference": "  "},
+            {**_flat_entry("OTHR", "3.00"), "entry_reference": "REF-3"},
+        ],
+        "continuation_key": "",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=page)
+
+    with _patch_client(provider, handler):
+        txns = await provider.get_transactions(
+            {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
+        )
+
+    assert [(t.amount, t.status) for t in txns] == [
+        (Decimal("1.00"), "pending"),
+        (Decimal("2.00"), "pending"),
+        (Decimal("3.00"), "posted"),
+    ]
 
 
 @pytest.mark.asyncio
@@ -2090,6 +2274,173 @@ async def test_get_transactions_keeps_identical_entries_of_one_day(eb_keys):
             {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
         )
     assert [t.external_id for t in again] == [t.external_id for t in txns]
+
+
+@pytest.mark.asyncio
+async def test_get_transactions_keeps_identical_entries_split_across_pages(eb_keys):
+    """Two identical purchases can straddle a page boundary, so the count of
+    a repeated id runs over the whole fetch, not one page: both are imported,
+    with the same ids on the next fetch (#1232)."""
+    provider = EnableBankingProvider()
+    coffee = {
+        "transaction_amount": {"amount": "3.20", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "transaction_date": "2026-05-10",
+    }
+    rented_bike = {
+        "transaction_amount": {"amount": "1.10", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "transaction_date": "2026-05-09",
+    }
+    pages = [
+        {
+            "transactions": {"booked": [], "pending": [dict(rented_bike), dict(coffee)]},
+            "continuation_key": "page-2",
+        },
+        {
+            "transactions": {"booked": [], "pending": [dict(coffee)]},
+            "continuation_key": "",
+        },
+    ]
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=pages[len(requests) - 1])
+
+    with _patch_client(provider, handler):
+        txns = await provider.get_transactions(
+            {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
+        )
+
+    assert len(requests) == 2
+    assert [t.amount for t in txns] == [Decimal("1.10"), Decimal("3.20"), Decimal("3.20")]
+    coffee_ids = [t.external_id for t in txns if t.amount == Decimal("3.20")]
+    assert coffee_ids[0] == _txn_fingerprint("acc-1", coffee)
+    assert coffee_ids[1] == _repeat_external_id(coffee_ids[0], 1)
+    assert provider.truncated_account_ids == set()
+
+    requests.clear()
+    with _patch_client(provider, handler):
+        again = await provider.get_transactions(
+            {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
+        )
+    assert [t.external_id for t in again] == [t.external_id for t in txns]
+
+
+@pytest.mark.asyncio
+async def test_get_transactions_drops_a_page_served_twice(eb_keys, caplog):
+    """A broken cursor can serve a page already read with a fresh cursor
+    instead of looping. Its entries must not land twice (#1232)."""
+    provider = EnableBankingProvider()
+    entry = _flat_entry("BOOK", "10.00")
+    pages = [
+        {
+            "transactions": [dict(entry, entry_reference="ref-1")],
+            "continuation_key": "page-2",
+        },
+        {
+            "transactions": [dict(entry, entry_reference="ref-1")],
+            "continuation_key": "page-3",
+        },
+        {
+            "transactions": [dict(entry, entry_reference="ref-2")],
+            "continuation_key": "",
+        },
+    ]
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=pages[len(requests) - 1])
+
+    with _patch_client(provider, handler), caplog.at_level("WARNING"):
+        txns = await provider.get_transactions(
+            {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
+        )
+
+    # The repeated page ends the read: the page after it may well repeat too.
+    assert len(requests) == 2
+    assert [t.status for t in txns] == ["posted"]
+    assert provider.truncated_account_ids == {"acc-1"}
+    assert "pagination loop detected" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_get_transactions_keeps_a_page_whose_status_changed(eb_keys):
+    """The same entry served first as pending and then as booked is new
+    content, not a page repeated: the booked spelling is what settles the
+    pending row (#1232)."""
+    provider = EnableBankingProvider()
+    charge = {
+        "entry_reference": "auth-7",
+        "transaction_amount": {"amount": "25.00", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "transaction_date": "2026-05-10",
+    }
+    pages = [
+        {
+            "transactions": {"booked": [], "pending": [dict(charge)]},
+            "continuation_key": "page-2",
+        },
+        {
+            "transactions": {"booked": [dict(charge)], "pending": []},
+            "continuation_key": "page-3",
+        },
+        {
+            "transactions": {"booked": [_flat_entry("BOOK", "4.00")], "pending": []},
+            "continuation_key": "",
+        },
+    ]
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=pages[len(requests) - 1])
+
+    with _patch_client(provider, handler):
+        txns = await provider.get_transactions(
+            {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
+        )
+
+    # The booked spelling settles the pending one listed on the page before,
+    # so only the booked row reaches the sync.
+    assert len(requests) == 3
+    assert [t.status for t in txns] == ["posted", "posted"]
+    assert [str(t.amount) for t in txns] == ["25.00", "4.00"]
+    assert provider.truncated_account_ids == set()
+
+
+@pytest.mark.asyncio
+async def test_get_transactions_numbers_a_booked_entry_apart(eb_keys):
+    """A pending spelling and the booked one it settles keep one fingerprint,
+    and a bank can list both in the same response. The booked one is numbered
+    apart, so it holds the id it gets as soon as the pending twin is gone
+    (#1232)."""
+    provider = EnableBankingProvider()
+    coffee = {
+        "transaction_amount": {"amount": "3.20", "currency": "EUR"},
+        "credit_debit_indicator": "DBIT",
+        "transaction_date": "2026-05-10",
+    }
+    page = {
+        "transactions": {"booked": [dict(coffee)], "pending": [dict(coffee)]},
+        "continuation_key": "",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=page)
+
+    with _patch_client(provider, handler):
+        txns = await provider.get_transactions(
+            {"session_id": "sess-x"}, "acc-1", date(2026, 5, 1)
+        )
+
+    base = _txn_fingerprint("acc-1", coffee)
+    assert [(t.status, t.external_id) for t in txns] == [
+        ("posted", base),
+        ("pending", base),
+    ]
 
 
 @pytest.mark.asyncio

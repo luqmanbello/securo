@@ -5,11 +5,35 @@ import {
   formatCompactCurrency,
   formatCurrency,
   formatSignedAmount,
+  formatUnits,
   parseAmountInput,
   resolveDateLocale,
   resolveDateOrder,
   resolveDisplayLocale,
+  unitsInputValue,
 } from '@/lib/format'
+
+describe('formatUnits', () => {
+  it('writes the smallest quantity as a plain decimal in the account language', () => {
+    expect(formatUnits(0.00000001, 'pt-BR')).toBe('0,00000001')
+    expect(formatUnits(0.00000001, 'en-US')).toBe('0.00000001')
+    expect(formatUnits(1.628024, 'pt-BR')).toBe('1,628024')
+  })
+
+  it('keeps whole and two-decimal quantities as before', () => {
+    expect(formatUnits(10, 'pt-BR')).toBe('10')
+    expect(formatUnits(12500, 'en-US')).toBe('12500')
+    expect(formatUnits(2.5, 'en-US')).toBe('2.5')
+  })
+})
+
+describe('unitsInputValue', () => {
+  it('fills a number input without an exponent', () => {
+    expect(unitsInputValue(0.00000001)).toBe('0.00000001')
+    expect(unitsInputValue(10)).toBe('10')
+    expect(unitsInputValue(null)).toBe('')
+  })
+})
 
 /**
  * Intl separates the symbol from the digits with a non-breaking or narrow
@@ -41,6 +65,7 @@ describe('resolveDisplayLocale', () => {
     expect(resolveDisplayLocale('auto', 'ZAR')).toBe('en-ZA')
     expect(resolveDisplayLocale('auto', 'GEL')).toBe('en-GE')
     expect(resolveDisplayLocale('auto', 'ILS')).toBe('en-IL')
+    expect(resolveDisplayLocale('auto', 'TZS')).toBe('en-TZ')
   })
 
   it('treats a missing number format like auto', () => {
@@ -257,6 +282,13 @@ describe('formatAmountInput', () => {
   it('honours the fraction-digit cap', () => {
     expect(formatAmountInput(1 / 3, 'en-US', 6)).toBe('0.333333')
     expect(formatAmountInput(2, 'en-US')).toBe('2')
+  })
+
+  it('keeps the cents when a minimum is asked for', () => {
+    // Money fields write both decimals: "129,90", never "129,9".
+    expect(formatAmountInput(129.9, 'pt-BR', 2, 2)).toBe('129,90')
+    expect(formatAmountInput(350, 'en-US', 2, 2)).toBe('350.00')
+    expect(parseAmountInput(formatAmountInput(129.9, 'de-DE', 2, 2), 'de-DE')).toBe(129.9)
   })
 
   it('falls back to a dot format on a malformed locale', () => {

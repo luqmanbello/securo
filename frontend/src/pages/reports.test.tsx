@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import ReportsPage from '@/pages/reports'
+import { saveReportsRange } from '@/lib/remembered-range'
 import { renderWithProviders, t } from '@/test/utils'
 import type { ReportResponse } from '@/types'
 
@@ -921,7 +923,7 @@ describe('Reports page: a plugin\'s report', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pet spending' }))
     expect(await screen.findByText('Vet')).toBeInTheDocument()
     // The default 1Y preset, sent as dates like every stepped window.
-    expect(api.reports.plugin).toHaveBeenCalledWith('maria/casa', 'pets', '2025-09-01', '2026-09-12', undefined)
+    expect(api.reports.plugin).toHaveBeenCalledWith('maria/casa', 'pets', '2025-09-01', '2026-09-12', undefined, 'reports')
     expect(api.reports.netWorth).toHaveBeenCalledTimes(1)
   })
 
@@ -946,6 +948,34 @@ describe('Reports page: a plugin\'s report', () => {
     expect(await screen.findByText('Vet')).toBeInTheDocument()
   })
 
+  it('trims a custom range older than the two years a plugin report reads', async () => {
+    saveReportsRange('plugin:maria/casa:pets', {
+      rangeKey: 'custom', from: '2023-01-01', to: '2026-09-12', interval: 'monthly', periodOffset: 0,
+    })
+    layouts.saved = { reports: [{ id: 'net_worth' }, { id: 'plugin:maria/casa:pets' }] }
+    renderWithProviders(<ReportsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pet spending' }))
+    await waitFor(() => expect(api.reports.plugin).toHaveBeenCalledWith(
+      'maria/casa', 'pets', '2024-09-11', '2026-09-12', undefined, 'reports',
+    ))
+    expect(await screen.findByText(t('reports.pluginReport.periodTrimmed', {
+      from: 'Sep 11, 2024', to: 'Sep 12, 2026',
+    }))).toBeInTheDocument()
+  })
+
+  it('fits the 2Y preset, which spans more than 731 days, into the plugin report limit', async () => {
+    layouts.saved = { reports: [{ id: 'net_worth' }, { id: 'plugin:maria/casa:pets' }] }
+    const { user } = renderWithProviders(<ReportsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pet spending' }))
+    await waitFor(() => expect(api.reports.plugin).toHaveBeenCalled())
+
+    await user.click(screen.getByRole('button', { name: t('reports.range2y') }))
+    // The preset's own window is 2024-09-01 through today (741 days).
+    await waitFor(() => expect(api.reports.plugin).toHaveBeenLastCalledWith(
+      'maria/casa', 'pets', '2024-09-11', '2026-09-12', undefined, 'reports',
+    ))
+  })
+
   it("keeps a plugin's tab saved when the plugins can't be read", async () => {
     api.plugins.installed.mockRejectedValue(new Error('down'))
     layouts.saved = { reports: [{ id: 'net_worth' }, { id: 'income_expenses' }, { id: 'plugin:maria/casa:pets' }] }
@@ -956,4 +986,39 @@ describe('Reports page: a plugin\'s report', () => {
     expect(layouts.saves).toEqual([])
     expect(layouts.saved.reports?.map((item) => item.id)).toContain('plugin:maria/casa:pets')
   })
+})
+
+it('opens on the report and period a link names (ADR 0073)', async () => {
+  renderWithProviders(<ReportsPage />, { route: '/reports?tab=income_expenses&range=6m' })
+  await waitFor(() => expect(api.reports.incomeExpenses).toHaveBeenCalled())
+  // Six months, as the link asked, not the tab's own default.
+  await waitFor(() => expect(api.reports.incomeExpenses.mock.calls.at(-1)?.[0]).toBe(6))
+  expect(screen.getByRole('button', { name: t('reports.range6m') })).toHaveClass('bg-primary')
+})
+
+it('opening the same link again brings its report back after another was picked', async () => {
+  const { user } = renderWithProviders(
+    <><ReportsPage /><Link to="/reports?tab=income_expenses&range=6m">again</Link></>,
+    { route: '/reports?tab=income_expenses&range=6m' },
+  )
+  await waitFor(() => expect(api.reports.incomeExpenses).toHaveBeenCalled())
+  await user.click(screen.getByRole('button', { name: t('reports.netWorth') }))
+  await waitFor(() => expect(api.reports.netWorth).toHaveBeenCalled())
+  await user.click(screen.getByRole('link', { name: 'again' }))
+  expect(await screen.findByRole('heading', { name: t('reports.incomeExpenses') })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: t('reports.range6m') })).toHaveClass('bg-primary')
+})
+
+
+it('a link to the default report wins over a saved layout that starts elsewhere', async () => {
+  layouts.saved = { reports: [{ id: 'cash_flow' }, { id: 'net_worth' }] }
+  renderWithProviders(<ReportsPage />, { route: '/reports?tab=net_worth&range=6m' })
+  // The first render shows Net Worth before the layout is known: wait for the
+  // page to settle on the saved layout, then check the link still won.
+  await waitFor(() => expect(api.reports.netWorth).toHaveBeenCalled())
+  await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+  expect(screen.getByRole('heading', { name: t('reports.netWorth') })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: t('reports.cashFlow') })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: t('reports.range6m') })).toHaveClass('bg-primary')
+  layouts.saved = {}
 })

@@ -6,13 +6,16 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleDashed,
   Coins,
   CreditCard,
   EyeClosed,
   Flag,
+  Inbox,
   ListChecks,
   Store,
   Tag,
+  Undo2,
   Users,
   Wallet,
   X,
@@ -41,6 +44,9 @@ export type MobileFilterView =
   | 'status'
   | 'ignored'
   | 'flagged'
+  | 'unpaid'
+  | 'unread'
+  | 'reimbursement'
   | 'date'
   | 'amount'
 
@@ -70,8 +76,14 @@ interface MobileTransactionsFilterMenuProps {
   type: string
   status: string
   hideIgnored: boolean
+  filterUnpaid: boolean
   flagFilter: FlagFilter
   flagOptions: { value: FlagFilter; label: string }[]
+  onlyUnread: boolean
+  /** Offer the review-queue option at all; the calendar view passes false. */
+  showUnread?: boolean
+  reimbursement: string
+  reimbursementOptions: { value: string; label: string }[]
   from: string
   to: string
   minAmount: string
@@ -92,7 +104,10 @@ interface MobileTransactionsFilterMenuProps {
   onTypeChange: (value: string) => void
   onStatusChange: (value: string) => void
   onHideIgnoredChange: (value: boolean) => void
+  onUnpaidChange: (value: boolean) => void
   onFlagFilterChange: (value: FlagFilter) => void
+  onOnlyUnreadChange: (value: boolean) => void
+  onReimbursementChange: (value: string) => void
   onDateRangeChange: (from: string, to: string) => void
   onAmountRangeChange: (min: string, max: string) => void
   onApplyAmountRange: () => void
@@ -513,8 +528,9 @@ function buildRootOptions(
   labels: Record<Exclude<MobileFilterView, 'root'>, string>,
   summaries: MobileTransactionsFilterMenuProps['summaries'],
   hasLinkedCards: boolean,
+  showUnread: boolean,
 ): RootOption[] {
-  return [
+  const options: RootOption[] = [
     { view: 'account', icon: Wallet, label: labels.account, summary: summaries.account },
     ...(hasLinkedCards ? [{ view: 'card' as const, icon: CreditCard, label: labels.card, summary: summaries.card }] : []),
     { view: 'category', icon: Tag, label: labels.category, summary: summaries.category },
@@ -524,9 +540,20 @@ function buildRootOptions(
     { view: 'status', icon: ListChecks, label: labels.status, summary: summaries.status },
     { view: 'ignored', icon: EyeClosed, label: labels.ignored, summary: summaries.ignored },
     { view: 'flagged', icon: Flag, label: labels.flagged, summary: summaries.flagged },
+    { view: 'unpaid', icon: CircleDashed, label: labels.unpaid, summary: summaries.unpaid },
+    { view: 'reimbursement', icon: Undo2, label: labels.reimbursement, summary: summaries.reimbursement },
     { view: 'date', icon: CalendarIcon, label: labels.date, summary: summaries.date },
     { view: 'amount', icon: Coins, label: labels.amount, summary: summaries.amount },
   ]
+  if (!showUnread) return options
+  // The review queue sits next to the ignored switch, its sibling reading mode.
+  options.splice(7, 0, {
+    view: 'unread',
+    icon: Inbox,
+    label: labels.unread,
+    summary: summaries.unread,
+  })
+  return options
 }
 
 function buildLabels(
@@ -542,6 +569,9 @@ function buildLabels(
     status: t('transactions.status'),
     ignored: t('transactions.ignoredRows'),
     flagged: t('transactions.flagged'),
+    unpaid: t('transactions.onlyUnpaid'),
+    unread: t('transactions.unreadRows'),
+    reimbursement: t('transactions.reimbursementFilter'),
     date: t('transactions.filtersBar.date'),
     amount: t('transactions.filtersBar.amount'),
   }
@@ -589,13 +619,30 @@ function MobileFilterDetail({
   if (menu.view === 'flagged') {
     return <MobileSelectionView options={menu.flagOptions} selectedValue={menu.flagFilter} onChange={(value) => menu.onFlagFilterChange(value as FlagFilter)} />
   }
+  if (menu.view === 'unpaid') {
+    const options = [
+      { value: 'all', label: t('transactions.all') },
+      { value: 'unpaid', label: t('transactions.onlyUnpaid') },
+    ]
+    return <MobileSelectionView options={options} selectedValue={menu.filterUnpaid ? 'unpaid' : 'all'} onChange={(value) => menu.onUnpaidChange(value === 'unpaid')} />
+  }
+  if (menu.view === 'unread') {
+    const options = [
+      { value: 'all', label: t('transactions.all') },
+      { value: 'unread', label: t('transactions.onlyUnread') },
+    ]
+    return <MobileSelectionView options={options} selectedValue={menu.onlyUnread ? 'unread' : 'all'} onChange={(value) => menu.onOnlyUnreadChange(value === 'unread')} />
+  }
+  if (menu.view === 'reimbursement') {
+    return <MobileSelectionView options={menu.reimbursementOptions} selectedValue={menu.reimbursement} onChange={menu.onReimbursementChange} />
+  }
   if (menu.view === 'date') {
     return <MobileDateView from={menu.from} to={menu.to} presets={menu.datePresets} onChange={menu.onDateRangeChange} onOpenCustomRange={menu.onOpenCustomRange} />
   }
   if (menu.view === 'amount') {
     return <MobileAmountView minAmount={menu.minAmount} maxAmount={menu.maxAmount} setMinAmount={menu.setMinAmount} setMaxAmount={menu.setMaxAmount} onReset={() => resetAmount(menu)} onApply={menu.onApplyAmountRange} />
   }
-  return <MobileFilterRoot options={buildRootOptions(labels, menu.summaries, menu.linkedCards.length > 0)} hasAnyFilter={menu.hasAnyFilter} onSelect={(view) => openDetail(menu, view)} onClear={() => clearAll(menu)} />
+  return <MobileFilterRoot options={buildRootOptions(labels, menu.summaries, menu.linkedCards.length > 0, menu.showUnread !== false)} hasAnyFilter={menu.hasAnyFilter} onSelect={(view) => openDetail(menu, view)} onClear={() => clearAll(menu)} />
 }
 
 function openDetail(

@@ -1,19 +1,22 @@
-import { useEffect, useRef, useMemo } from 'react'
+import { useEffect, useRef, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDisplayLocale, useDateLocale } from '@/hooks/use-display-locale'
 import { useQuery } from '@tanstack/react-query'
 import { transactions as transactionsApi, dashboard, admin } from '@/lib/api'
-import { AlertTriangle, Clock, Info, Paperclip, X } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Clock, Info, Paperclip, X } from 'lucide-react'
 import { CategoryIcon } from '@/components/category-icon'
 import { TransactionCategoryIcon } from '@/components/category-lines-display'
 import { isSplitByCategory } from '@/lib/category-lines'
 import { ProjectedTransactionBadge } from '@/components/projected-transaction-badge'
+import { ReportingDateBadge } from '@/components/reporting-date-badge'
+import { listDate } from '@/lib/list-date'
 import { sumDrillDownTotals } from '@/lib/drill-down-totals'
 import { hasOpenDialog, isInsideOverlayLayer } from '@/lib/overlay-layers'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAuth } from '@/contexts/auth-context'
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
-import type { Transaction } from '@/types'
+import { CategorySelect } from '@/components/category-select'
+import type { Category, CategoryGroup, Transaction } from '@/types'
 import { formatCurrency } from '@/lib/format'
 
 export type DrillDownFilter = {
@@ -26,6 +29,10 @@ export type DrillDownFilter = {
   // other workspaces: their categories live there, so reports count them
   // as uncategorized here.
   sharedAsUncategorized?: boolean
+  // Leave out the viewer's shares of expenses from other workspaces. A queue
+  // the viewer clears from this workspace sets it: the write that would clear
+  // such a row belongs to its own workspace, so it would stay pending here.
+  workspaceOnly?: boolean
   account_id?: string
   // Scope to a set of accounts (e.g. the active collection's accounts).
   account_ids?: string[]
@@ -64,18 +71,50 @@ type DisplayItem = {
   partOf: number | null
 }
 
+/** Categorize uncategorized rows in place; the host saves and refreshes. */
+export type DrillDownQuickCategorize = {
+  categories: Category[]
+  groups: CategoryGroup[]
+  onCategorize: (tx: Transaction, categoryId: string) => Promise<unknown>
+}
+
+function canQuickCategorize(tx: Transaction | null): tx is Transaction {
+  return !!tx && !tx.category_id && !tx.is_shared && !isSplitByCategory(tx)
+}
+
 export function TransactionDrillDown({
   filter,
   onClose,
   onTransactionClick,
   useViewerShare = false,
+  quickCategorize,
 }: {
   filter: DrillDownFilter | null
   onClose: () => void
-  onTransactionClick?: (tx: Transaction) => void
+  /** `queue` lists the panel's transactions in order, for stepping to the next one. */
+  onTransactionClick?: (tx: Transaction, queue: Transaction[]) => void
   useViewerShare?: boolean
+  quickCategorize?: DrillDownQuickCategorize
 }) {
   const { t } = useTranslation()
+  // Rows being saved, so a second pick can't race the first.
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(() => new Set())
+
+  const handleQuickCategorize = async (tx: Transaction, categoryId: string) => {
+    if (!quickCategorize || !categoryId || savingIds.has(tx.id)) return
+    setSavingIds((prev) => new Set(prev).add(tx.id))
+    try {
+      await quickCategorize.onCategorize(tx, categoryId)
+    } catch {
+      // The host reports the error; the row stays as it was.
+    } finally {
+      setSavingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(tx.id)
+        return next
+      })
+    }
+  }
   const { user } = useAuth()
   const { mask } = usePrivacyMode()
   const userCurrency = user?.preferences?.currency_display ?? 'USD'
@@ -92,6 +131,7 @@ export function TransactionDrillDown({
         category_ids: filter?.category_ids,
         uncategorized: filter?.uncategorized,
         shared_as_uncategorized: filter?.sharedAsUncategorized,
+        workspace_only: filter?.workspaceOnly,
         account_id: filter?.account_id,
         account_ids: filter?.account_ids,
         type: filter?.type,
@@ -142,8 +182,20 @@ export function TransactionDrillDown({
       // Keep the category-matched part and its converted amount authoritative;
       // otherwise apply the viewer's group share for unfiltered Budgets.
       const isPart = tx.matched_amount != null
-      const matchedLine = isPart
-        ? tx.category_lines?.find((line) => line.category_id === filter?.category_id)
+      // The lines behind the listed part: those a category filter matched,
+      // or, in the Income and Expenses drill-downs (no category filter), the
+      // lines left after transfer-like and ignored categories, as the cards
+      // count them. The row names their category when there is only one.
+      const lines = tx.category_lines ?? []
+      const listedLines = !isPart
+        ? []
+        : filter?.category_id
+          ? lines.filter((line) => line.category_id === filter.category_id)
+          : filter?.category_ids
+            ? lines.filter((line) => filter.category_ids!.includes(line.category_id))
+            : lines.filter((line) => !line.category?.treat_as_transfer && !line.category?.is_ignored)
+      const matchedLine = new Set(listedLines.map((line) => line.category_id)).size === 1
+        ? listedLines[0]
         : undefined
       const parentAmount = Number(tx.amount)
       const parentPrimary = tx.amount_primary != null ? Number(tx.amount_primary) : null
@@ -155,15 +207,25 @@ export function TransactionDrillDown({
       // share, the owner the amount less everyone else's shares, and anyone
       // else the full amount.
       const splits = tx.splits ?? []
+      // A credit's settled part is a payback, not income, as on the card.
+      const settled = tx.type === 'credit'
+        ? (tx.settled_by ?? []).reduce((sum, s) => sum + Number(s.amount), 0)
+        : 0
       const countsShare = tx.type === 'debit' || (tx.type === 'credit' && !!filter?.ownShareCredits)
       const ownShare = viewerShare != null || !filter?.ownShare || !countsShare
         ? null
         : tx.is_shared
           ? Number(tx.viewer_share ?? 0)
-          : splits.length > 0 && tx.user_id === user?.id
-            ? parentAmount - (splits.reduce((sum, s) => sum + Number(s.share_amount), 0) - Number(tx.viewer_share ?? 0))
+          : (splits.length > 0 || settled > 0) && tx.user_id === user?.id
+            ? parentAmount - (splits.reduce((sum, s) => sum + Number(s.share_amount), 0) - Number(tx.viewer_share ?? 0)) - settled
             : null
       const share = viewerShare ?? ownShare
+      // A row the user's part is nothing of (a credit paid back in full, an
+      // expense split entirely to others) adds nothing to the total; listing
+      // it at 0 only pushes down the rows that make it up. Only where the
+      // list counts the user's own part (the dashboard and the statement);
+      // Budgets keeps listing them as it did.
+      if (!isPart && filter?.ownShare && share != null && Math.abs(share) < 0.005) continue
       // Shares are in the row's own currency, so the primary amount scales
       // by the same ratio.
       const amount = isPart ? Number(tx.matched_amount) : share ?? parentAmount
@@ -176,7 +238,7 @@ export function TransactionDrillDown({
       items.push({
         key: tx.id,
         description: tx.description,
-        date: tx.date,
+        date: listDate(tx),
         type: tx.type as 'debit' | 'credit',
         amount,
         amountPrimary,
@@ -210,8 +272,9 @@ export function TransactionDrillDown({
       if (filter?.category_id && !matchedParts.length && String(pt.category_id) !== filter.category_id) continue
       if (filter?.category_ids && !parts.some((part) => filter.category_ids!.includes(part.category_id)) && !filter.category_ids.includes(String(pt.category_id))) continue
       if (filter?.uncategorized && (pt.category_id != null || parts.length)) continue
-      if (filter?.from && pt.date < filter.from) continue
-      if (filter?.to && pt.date > filter.to) continue
+      const ptDate = pt.reporting_date ?? pt.date
+      if (filter?.from && ptDate < filter.from) continue
+      if (filter?.to && ptDate > filter.to) continue
       if (!filter?.category_id && parts.length) {
         // Income and expense views count only the parts that are income or
         // expense, as the projected totals do.
@@ -222,7 +285,7 @@ export function TransactionDrillDown({
         items.push({
           key: `proj-${pt.recurring_id}-${pt.date}`,
           description: pt.description,
-          date: pt.date,
+          date: ptDate,
           type: pt.type,
           amount: share,
           amountPrimary: pt.amount_primary != null ? pt.amount_primary * ratio : null,
@@ -244,7 +307,7 @@ export function TransactionDrillDown({
         items.push({
           key: `proj-${pt.recurring_id}-${pt.date}`,
           description: pt.description,
-          date: pt.date,
+          date: ptDate,
           type: pt.type,
           amount: share,
           amountPrimary: pt.amount_primary != null ? pt.amount_primary * ratio : null,
@@ -264,7 +327,7 @@ export function TransactionDrillDown({
       items.push({
         key: `proj-${pt.recurring_id}-${pt.date}`,
         description: pt.description,
-        date: pt.date,
+        date: ptDate,
         type: pt.type,
         amount: pt.amount,
         amountPrimary: pt.amount_primary ?? null,
@@ -283,6 +346,11 @@ export function TransactionDrillDown({
     items.sort((a, b) => a.date.localeCompare(b.date))
     return items
   }, [data, projectedTxs, filter, noAccounts, useViewerShare, user?.id])
+
+  const queue = useMemo(
+    () => displayItems.flatMap((item) => (!item.isProjected && item.transaction ? [item.transaction] : [])),
+    [displayItems],
+  )
 
   const isOpen = !!filter
   useEffect(() => {
@@ -402,17 +470,24 @@ export function TransactionDrillDown({
             </p>
           ) : (
             <div className="divide-y divide-border">
-              {displayItems.map((item) => (
+              {displayItems.map((item) => {
+                const quickTx = quickCategorize && canQuickCategorize(item.transaction) ? item.transaction : null
+                // Opening a row mid-save would show it without the category being saved.
+                const saving = !!item.transaction && savingIds.has(item.transaction.id)
+                return (
                 <div
                   key={item.key}
-                  className={`flex items-center gap-3 px-5 py-3 hover:bg-muted transition-colors ${!item.isProjected && onTransactionClick ? 'cursor-pointer' : ''}`}
+                  aria-busy={saving || undefined}
+                  className={`flex items-center gap-3 px-5 py-3 hover:bg-muted transition-colors ${!item.isProjected && onTransactionClick ? 'cursor-pointer' : ''} ${saving ? 'opacity-60' : ''}`}
                   onClick={() => {
-                    if (!item.isProjected && item.transaction) {
-                      onTransactionClick?.(item.transaction)
+                    if (!item.isProjected && item.transaction && !saving) {
+                      onTransactionClick?.(item.transaction, queue)
                     }
                   }}
                 >
-                  {item.transaction && isSplitByCategory(item.transaction) && item.partOf == null ? (
+                  {/* A split row shows its category when the listed part
+                      sits in one, and the split icon when it spans several. */}
+                  {item.transaction && isSplitByCategory(item.transaction) && !item.categoryName ? (
                     <TransactionCategoryIcon tx={item.transaction} size="lg" />
                   ) : (
                     <CategoryIcon
@@ -448,6 +523,27 @@ export function TransactionDrillDown({
                         value: mask(formatCurrency(item.partOf, item.currency ?? userCurrency, locale)),
                       })}`}
                     </p>
+                    {item.transaction && <ReportingDateBadge tx={item.transaction} locale={dateLocale} />}
+                    {quickTx && quickCategorize && (
+                      // Picking here must not also open the row's dialog.
+                      <div
+                        className="mt-1.5 max-w-[240px]"
+                        onClick={(e) => e.stopPropagation()}
+                        // Escape still reaches the panel; an open picker handles it first.
+                        onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }}
+                      >
+                        <CategorySelect
+                          value=""
+                          onChange={(categoryId) => handleQuickCategorize(quickTx, categoryId)}
+                          categories={quickCategorize.categories}
+                          groups={quickCategorize.groups}
+                          placeholder={t('dashboard.drillDownQuickCategorize')}
+                          disabled={saving}
+                          creatable
+                          className="h-7 px-2 text-xs"
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="text-end shrink-0">
                     <span
@@ -471,8 +567,25 @@ export function TransactionDrillDown({
                       </div>
                     )}
                   </div>
+                  {onTransactionClick && item.transaction && !item.isProjected && (
+                    // Makes the row's dialog discoverable next to the picker.
+                    <button
+                      type="button"
+                      aria-label={t('dashboard.drillDownOpenTransaction')}
+                      title={t('dashboard.drillDownOpenTransaction')}
+                      disabled={saving}
+                      className="-me-2 w-7 h-7 shrink-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-background transition-colors disabled:pointer-events-none"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onTransactionClick(item.transaction!, queue)
+                      }}
+                    >
+                      <ChevronRight size={16} className="rtl-mirror" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

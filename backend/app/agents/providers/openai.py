@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import json
 import re
-from importlib.metadata import PackageNotFoundError, version as _pkg_version
 from typing import AsyncIterator, Optional
 from urllib.parse import urlparse
 
 import httpx
 
+from app.core.app_version import securo_version
 from app.agents.providers.base import (
     ChatChunk,
     ChatMessage,
@@ -18,6 +18,7 @@ from app.agents.providers.base import (
     ToolDefinition,
     Usage,
 )
+from app.agents.providers.dsml import DsmlTextFilter
 
 
 def normalize_openai_base_url(url: str) -> str:
@@ -52,8 +53,21 @@ def normalize_openai_base_url(url: str) -> str:
 def _serialize_messages(messages: list[ChatMessage]) -> list[dict]:
     out: list[dict] = []
     for m in messages:
+        # Some chat templates (Qwen on vLLM) refuse a system message that is
+        # not the first one, so fold the leading system messages into one.
+        if m.role == "system" and len(out) == 1 and out[0]["role"] == "system":
+            out[0]["content"] = f"{out[0].get('content') or ''}\n\n{m.content or ''}"
+            continue
         msg: dict = {"role": m.role}
-        if m.content is not None:
+        if m.images:
+            parts: list[dict] = [
+                {"type": "image_url", "image_url": {"url": f"data:{img.media_type};base64,{img.data}"}}
+                for img in m.images
+            ]
+            if m.content:
+                parts.append({"type": "text", "text": m.content})
+            msg["content"] = parts
+        elif m.content is not None:
             msg["content"] = m.content
         if m.tool_calls:
             msg["tool_calls"] = [
@@ -103,10 +117,8 @@ def _app_user_agent() -> str:
     a few of them ask for the real client instead. Identifying as
     `securo/<version>` keeps the logs on their side meaningful.
     """
-    try:
-        return f"securo/{_pkg_version('securo-backend')}"
-    except PackageNotFoundError:
-        return "securo"
+    version = securo_version()
+    return f"securo/{version}" if version else "securo"
 
 
 _APP_USER_AGENT = _app_user_agent()
@@ -196,6 +208,9 @@ class OpenAIProvider(LLMProvider):
                     last_key: Optional[tuple[str, object]] = None
                     finish_reason: Optional[str] = None
                     usage: Optional[Usage] = None
+                    # DeepSeek may write its tool calls into the text as DSML
+                    # markup; never show it, run the calls it names.
+                    text_filter = DsmlTextFilter()
                     async for raw in resp.aiter_lines():
                         if not raw.startswith("data:"):
                             continue
@@ -212,7 +227,9 @@ class OpenAIProvider(LLMProvider):
                         for choice in chunk.get("choices", []):
                             delta = choice.get("delta") or {}
                             if delta.get("content"):
-                                yield ChatChunk(type="text_delta", text=delta["content"])
+                                visible = text_filter.feed(delta["content"])
+                                if visible:
+                                    yield ChatChunk(type="text_delta", text=visible)
                             for tc in delta.get("tool_calls") or []:
                                 last_key = _tool_call_key(tc, last_key)
                                 fn = tc.get("function") or {}
@@ -236,6 +253,13 @@ class OpenAIProvider(LLMProvider):
                                     state["args"] += fn["arguments"]
                             if choice.get("finish_reason"):
                                 finish_reason = choice["finish_reason"]
+                    tail = text_filter.finish()
+                    if tail:
+                        yield ChatChunk(type="text_delta", text=tail)
+                    for call in text_filter.calls:
+                        calls[("dsml", len(calls))] = {"id": None, "name": call.name, "args": call.arguments}
+                    if text_filter.calls:
+                        finish_reason = "tool_calls"
                     for position, state in enumerate(calls.values()):
                         # A call with no name cannot be dispatched.
                         if not state["name"]:

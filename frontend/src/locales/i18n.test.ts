@@ -219,6 +219,83 @@ describe('i18n locale files', () => {
     }
   })
 
+  it('contains every locale plural form used by the price refresh toast', () => {
+    const counts = ['refreshAllPricesUpdated', 'refreshAllPricesNoQuote', 'refreshAllPricesLeftOut']
+
+    for (const locale of LOCALES) {
+      const data = JSON.parse(readRaw(locale)) as { assets: Record<string, string> }
+      const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories
+      const missing = counts.flatMap((key) =>
+        categories
+          .map((category) => `${key}_${category}`)
+          .filter((k) => !data.assets[k]?.includes('{{count}}')),
+      )
+      expect(missing, `Price refresh plural forms missing in ${locale}:`).toEqual([])
+    }
+  })
+
+  // i18next v21+ reads _one/_other/_few/..., not the v3 `_plural` suffix. A
+  // key left on `_plural` is never looked up, so the calendar said "3 item".
+  it('uses no retired _plural suffix', () => {
+    for (const locale of LOCALES) {
+      const legacy = flattenKeys(JSON.parse(readRaw(locale))).filter((key) => key.endsWith('_plural'))
+      expect(legacy, `Legacy _plural keys in ${locale}:`).toEqual([])
+    }
+  })
+
+  it('contains every locale plural form used by the calendar day item count', () => {
+    for (const locale of LOCALES) {
+      const data = JSON.parse(readRaw(locale)) as { transactions: Record<string, string> }
+      const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories
+      const missing = categories
+        .map((category) => `calendarItemCount_${category}`)
+        .filter((k) => !data.transactions[k]?.includes('{{count}}'))
+      expect(missing, `Calendar item count plural forms missing in ${locale}:`).toEqual([])
+    }
+  })
+
+  // A usage limit's sentence is picked by its maximum, so a limit of 1 reads
+  // in the singular (#685). A missing category falls back to the bare key,
+  // which no longer exists, and the toast would show the key itself.
+  it('contains every locale plural form used by the usage limit sentences', () => {
+    const en = JSON.parse(readRaw('en')) as { quota: Record<string, Record<string, string>> }
+    const bases = (group: string) =>
+      Object.keys(en.quota[group]).filter((k) => k.endsWith('_other')).map((k) => k.replace(/_other$/, ''))
+
+    for (const locale of LOCALES) {
+      const data = JSON.parse(readRaw(locale)) as { quota: Record<string, Record<string, string>> }
+      const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories
+      const missing = ['reached', 'ownerReached'].flatMap((group) =>
+        bases(group).flatMap((base) =>
+          categories
+            .map((category) => `${group}.${base}_${category}`)
+            .filter((k) => !data.quota[group][k.slice(group.length + 1)]?.includes('{{maximum}}')),
+        ),
+      )
+      expect(bases('reached')).toHaveLength(5)
+      expect(missing, `Usage limit plural forms missing in ${locale}:`).toEqual([])
+    }
+  })
+
+  // The form a limit of 1 picks names the maximum once, in the limit itself:
+  // advice built on it ("until fewer than 1 are left") cannot be followed.
+  // Japanese and Chinese have one form for every number, and the Russian and
+  // Ukrainian "one" also covers 21, so their advice cannot count at all.
+  it('gives advice a limit of 1 can follow in every usage limit sentence', () => {
+    const en = JSON.parse(readRaw('en')) as { quota: Record<string, Record<string, string>> }
+    for (const locale of LOCALES) {
+      const data = JSON.parse(readRaw(locale)) as { quota: Record<string, Record<string, string>> }
+      const category = new Intl.PluralRules(locale).select(1)
+      const counting = ['reached', 'ownerReached'].flatMap((group) =>
+        Object.keys(en.quota[group])
+          .filter((k) => k.endsWith('_other'))
+          .map((k) => `${group}.${k.replace(/_other$/, `_${category}`)}`)
+          .filter((k) => (data.quota[k.split('.')[0]][k.split('.')[1]].match(/\{\{maximum\}\}/g) ?? []).length > 1),
+      )
+      expect(counting, `Usage limit sentences in ${locale} that count down to the maximum at 1:`).toEqual([])
+    }
+  })
+
   // Every screen that offers a language picker reads SUPPORTED_LANGS, so a
   // translation that ships a bundle without landing in that list is offered
   // nowhere. Read the source rather than importing it: the module initialises
@@ -260,6 +337,42 @@ describe('i18n locale files', () => {
       expect(
         required.filter((key) => !keys.has(key)),
         `Recurrence labels missing in ${locale}:`,
+      ).toEqual([])
+    }
+  })
+
+  it('contains portfolio performance labels in every locale', () => {
+    const required = [
+      'assets.tabPerformance',
+      'assets.performanceTitle',
+      'assets.performanceDescription',
+      'assets.performanceScope',
+      'assets.performanceAllAssets',
+      'assets.performanceCustomAssets',
+      'assets.performanceSelectAssets',
+      'assets.performanceBenchmarks',
+      'assets.performanceAddBenchmark',
+      'assets.performanceBenchmarkLimit',
+      'assets.performanceNoSelection',
+      'assets.performanceExcessVs',
+      'assets.benchmarkSearchPlaceholder',
+      'assets.benchmarkSearchHint',
+      'assets.benchmarkNoResults',
+      'assets.changeBenchmark',
+      'assets.portfolioReturn',
+      'assets.benchmarkReturn',
+      'assets.excessReturn',
+      'assets.performanceNoData',
+      'assets.performanceNoPortfolio',
+      'assets.performanceLoadError',
+      'assets.performanceCashFlowHint',
+    ]
+
+    for (const locale of LOCALES) {
+      const keys = new Set(flattenKeys(JSON.parse(readRaw(locale))))
+      expect(
+        required.filter((key) => !keys.has(key)),
+        `Portfolio performance labels missing in ${locale}:`,
       ).toEqual([])
     }
   })

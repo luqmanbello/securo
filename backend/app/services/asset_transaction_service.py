@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_clock import app_timezone, app_today
-from app.models.asset import Asset
+from app.models.asset import ASSET_PRICE_DECIMALS, ASSET_QUANTITY_DECIMALS, Asset
 from app.models.asset_transaction import AssetTransaction
 from app.providers.market_price import MarketPriceProvider, get_market_price_provider
 from app.schemas.asset import (
@@ -44,13 +44,14 @@ _VALID_KINDS = {"buy", "sell", "split"}
 # side past this is a typo.
 _MAX_SPLIT_UNITS = 1_000_000
 
-# The most assets.units and asset_values.amount can hold: both are Numeric(15, 6).
+# The most assets.units (Numeric(17, 8)) and asset_values.amount (Numeric(15, 6)) can hold.
+_MAX_STORED_UNITS = Decimal("999999999.99999999")
 _MAX_STORED_VALUE = Decimal("999999999.999999")
 # The most assets.average_price can hold: it is Numeric(18, 6).
 _MAX_STORED_PRICE = Decimal("999999999999.999999")
-# The most asset_transactions.quantity holds, same Numeric(18, 6). A number
+# The most asset_transactions.quantity holds, Numeric(20, 8). A number
 # past it cannot even be rounded to the column's scale.
-_MAX_QUANTITY = Decimal("999999999999.999999")
+_MAX_QUANTITY = Decimal("999999999999.99999999")
 
 _TOO_LARGE_DETAIL = (
     "This would leave the holding too large to store. "
@@ -62,15 +63,13 @@ def _d(value) -> Decimal:
     return Decimal(str(value or 0))
 
 
-# What `asset_transactions.quantity` stores: Numeric(18, 6). A broker file can
-# state more decimals than that, and PostgreSQL would round on the way in, so
-# the number the ledger is checked on has to be the one that lands there. See
-# `stored_quantity`.
-_QUANTITY_QUANTUM = Decimal("0.000001")
+# PostgreSQL would round excess decimals on insert. Check the ledger with
+# the same quantity that the database will store.
+_QUANTITY_QUANTUM = Decimal(1).scaleb(-ASSET_QUANTITY_DECIMALS)
 
 
 def fmt_units(value: Decimal) -> str:
-    return f"{value:.6f}".rstrip("0").rstrip(".")
+    return f"{value:.{ASSET_QUANTITY_DECIMALS}f}".rstrip("0").rstrip(".")
 
 
 def quantity_too_large(value: Decimal) -> bool:
@@ -109,14 +108,19 @@ def _replay_order(tx: AssetTransaction) -> tuple[date, int, datetime]:
 def _units_after_split(qty: Decimal, tx: AssetTransaction) -> Decimal:
     # The table's check constraint guarantees a split row carries its ratio.
     assert tx.old_units is not None and tx.new_units is not None
-    return asset_service.split_units(qty, tx.old_units, tx.new_units)
+    return asset_service.split_units(
+        qty, tx.old_units, tx.new_units, legacy_precision=bool(tx.legacy_quantity_precision),
+    )
 
 
 def _recompute(transactions: list[AssetTransaction]) -> dict:
     """Replay a holding's ledger in date order → derived position.
 
     Returns units (current quantity), average_price (per unit, None when flat),
-    cost_basis (of held units), realized_gain, first_buy/last_sell dates.
+    cost_basis (of held units), realized_gain, first_buy/last_sell dates, and
+    what the sells covered: sold_units (in the units held after later splits),
+    gross_sales (price x quantity), sale_proceeds (net of sell fees) and
+    sold_cost (average cost of the units sold).
     """
     txs = sorted(transactions, key=_replay_order)
     qty = Decimal("0")
@@ -124,6 +128,10 @@ def _recompute(transactions: list[AssetTransaction]) -> dict:
     realized = Decimal("0")
     first_buy: Optional[date] = None
     last_sell: Optional[date] = None
+    sold_units = Decimal("0")
+    gross_sales = Decimal("0")
+    proceeds = Decimal("0")
+    sold_cost = Decimal("0")
 
     for tx in txs:
         q = _d(tx.quantity)
@@ -141,11 +149,18 @@ def _recompute(transactions: list[AssetTransaction]) -> dict:
             cost -= avg * sell_qty
             qty -= sell_qty
             last_sell = tx.date
+            sold_units += sell_qty
+            gross_sales += p * sell_qty
+            proceeds += p * sell_qty - fee
+            sold_cost += avg * sell_qty
         elif tx.kind == "split":
             # A split changes how many units there are, not what they cost: the
             # cost basis and realized gain stay, so the average price moves by the
             # inverse ratio.
             qty = _units_after_split(qty, tx)
+            # Exact, so per-unit prices of earlier sells land on the new scale.
+            assert tx.old_units is not None and tx.new_units is not None
+            sold_units = sold_units * _d(tx.new_units) / _d(tx.old_units)
 
     avg_price = (cost / qty) if qty > 0 else None
     return {
@@ -155,6 +170,45 @@ def _recompute(transactions: list[AssetTransaction]) -> dict:
         "realized_gain": realized,
         "first_buy": first_buy,
         "last_sell": last_sell,
+        "sold_units": sold_units,
+        "gross_sales": gross_sales,
+        "sale_proceeds": proceeds,
+        "sold_cost": sold_cost,
+    }
+
+
+def closed_position(
+    transactions: list[AssetTransaction], realized_gain: Optional[Decimal] = None
+) -> Optional[dict[str, Decimal]]:
+    """What a closed holding's sold units cost and brought in, from its ledger.
+
+    None when nothing was sold. Per-unit prices are in the units held after the
+    last split, so a sell from before a split reads at the same scale as the rest.
+    `sold_cost` is taken as proceeds minus `realized_gain`, the holding's stored
+    one, so the three figures on screen add up to the cent; the average buy
+    price comes from the unrounded cost, which a cent would skew on a fraction
+    of a unit. The stored gain is passed in rather than replayed: it was worked
+    out before the price column rounded the prices to six decimals, so a
+    replay of the stored prices can land a cent away from it.
+    """
+    pos = _recompute(transactions)
+    sold_units = pos["sold_units"]
+    if sold_units <= 0:
+        return None
+    cent = Decimal("0.01")
+    proceeds = pos["sale_proceeds"].quantize(cent, rounding=ROUND_HALF_UP)
+    realized = (
+        realized_gain if realized_gain is not None else pos["realized_gain"]
+    ).quantize(cent)
+    cost = proceeds - realized
+    price = Decimal(1).scaleb(-ASSET_PRICE_DECIMALS)
+    return {
+        "average_buy_price": (pos["sold_cost"] / sold_units).quantize(price, rounding=ROUND_HALF_UP),
+        "average_sell_price": (pos["gross_sales"] / sold_units).quantize(
+            price, rounding=ROUND_HALF_UP
+        ),
+        "sold_cost": cost,
+        "sale_proceeds": proceeds,
     }
 
 
@@ -192,6 +246,20 @@ async def _load_txs(
         statement = statement.execution_options(populate_existing=True)
     result = await session.execute(statement)
     return list(result.scalars().all())
+
+
+# Sources whose rows the user owns. Any other source is a connected
+# provider: its sync rewrites those rows from what the provider reports, so
+# an edit there would be silently undone.
+_USER_SOURCES = frozenset({"manual", "import"})
+
+
+def _raise_if_provider_trade(tx: AssetTransaction) -> None:
+    if tx.source not in _USER_SOURCES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This trade comes from a connected bank and its sync keeps it up to date.",
+        )
 
 
 async def _reload_transaction(
@@ -246,6 +314,19 @@ def split_not_allowed(asset: Asset) -> bool:
     return asset.valuation_method != "market_price" or asset.connection_id is not None
 
 
+def _raise_if_synced(asset: Asset) -> None:
+    """A synced holding's position is its provider's: a trade typed here would
+    replace it with whatever this ledger adds up to."""
+    if asset.connection_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                "This holding is synced from a bank connection, "
+                "so its trades can't be added or edited by hand."
+            ),
+        )
+
+
 def too_large_to_store(transactions: list[AssetTransaction], asset: Asset) -> bool:
     """Whether the ledger would leave more units, more value at the current
     price or a higher average price than the asset's columns hold.
@@ -258,7 +339,7 @@ def too_large_to_store(transactions: list[AssetTransaction], asset: Asset) -> bo
     units = position["units"]
     value = Decimal("0") if _quote_predates_a_split(asset, transactions) else units * _d(asset.last_price)
     return (
-        max(units, value) > _MAX_STORED_VALUE
+        units > _MAX_STORED_UNITS or value > _MAX_STORED_VALUE
         or _d(position["average_price"]) > _MAX_STORED_PRICE
     )
 
@@ -305,10 +386,32 @@ def _raise_if_split_not_allowed(asset: Asset) -> None:
 
 
 def _quote_predates_a_split(asset: Asset, transactions: list[AssetTransaction]) -> bool:
-    if asset.last_price_at is None:
+    """Whether the cached quote can be per unit from before a recorded split.
+
+    A quote from a day before the split is. One from the split day itself is
+    too, unless it was stored after the split was recorded: every refresh path
+    then made sure it came from the split day's session, while a
+    quote stored earlier that day may still be the previous session's close.
+    """
+    quoted_at = asset.last_price_at
+    if quoted_at is None:
         return False
-    quoted_on = asset.last_price_at.astimezone(app_timezone()).date()
-    return any(tx.kind == "split" and tx.date > quoted_on for tx in transactions)
+    if quoted_at.tzinfo is None:
+        quoted_at = quoted_at.replace(tzinfo=timezone.utc)
+    quoted_on = quoted_at.astimezone(app_timezone()).date()
+    for tx in transactions:
+        if tx.kind != "split" or tx.date < quoted_on:
+            continue
+        if tx.date > quoted_on:
+            return True
+        recorded_at = tx.created_at
+        if recorded_at is None:
+            return True
+        if recorded_at.tzinfo is None:
+            recorded_at = recorded_at.replace(tzinfo=timezone.utc)
+        if quoted_at <= recorded_at:
+            return True
+    return False
 
 
 def _raise_if_too_large_to_store(transactions: list[AssetTransaction], asset: Asset) -> None:
@@ -319,21 +422,28 @@ def _raise_if_too_large_to_store(transactions: list[AssetTransaction], asset: As
         )
 
 
-async def recompute_and_cache(session: AsyncSession, asset: Asset) -> None:
+async def recompute_and_cache(
+    session: AsyncSession, asset: Asset, *, from_sync: bool = False
+) -> None:
     """Recompute the derived position from the ledger and cache it on the asset.
 
     Keeps `purchase_price` as the cost basis of the held units so the existing
     `gain_loss = current_value - purchase_price` math reads as the unrealized
     gain, and refreshes today's AssetValue so the portfolio chart matches the
     new quantity.
+
+    A synced holding keeps the units its provider reports, and is never closed
+    by its ledger, unless the sync itself asks for the replay (`from_sync`).
     """
+    keeps_units = asset.connection_id is not None and not from_sync and bool(asset.units)
+    reported_units = asset.units
     result = await session.execute(
         select(AssetTransaction).where(AssetTransaction.asset_id == asset.id)
     )
     txs = list(result.scalars().all())
     pos = _recompute(txs)
 
-    asset.units = pos["units"]
+    asset.units = reported_units if keeps_units else pos["units"]
     asset.average_price = pos["average_price"]
     asset.realized_gain = pos["realized_gain"].quantize(Decimal("0.01"))
     asset.purchase_price = (
@@ -345,7 +455,7 @@ async def recompute_and_cache(session: AsyncSession, asset: Asset) -> None:
         # Re-opened position (or still open): clear any prior full-exit marker.
         asset.sell_date = None
         asset.sell_price = None
-    elif txs and pos["last_sell"] is not None:
+    elif not keeps_units and txs and pos["last_sell"] is not None:
         # Fully exited — mark sold so it drops out of the active portfolio.
         asset.sell_date = pos["last_sell"]
 
@@ -537,8 +647,8 @@ async def add_transaction(
         return None
     is_split = data.kind == "split"
     # Only a trade is rounded: a split must state no quantity at all, and that
-    # is a fact about what was entered. Rounded first, 0.0000004 would become a
-    # zero and pass as "no quantity".
+    # is a fact about what was entered. Rounding a tiny nonzero quantity
+    # first could make it pass as "no quantity".
     quantity = None if data.quantity is None else (
         data.quantity if is_split else stored_quantity(data.quantity)
     )
@@ -549,6 +659,8 @@ async def add_transaction(
     if is_split:
         _raise_if_split_not_allowed(asset)
         _raise_if_split_in_future(data.date)
+    else:
+        _raise_if_synced(asset)
     new_tx = AssetTransaction(
         asset_id=asset.id,
         workspace_id=workspace_id,
@@ -591,6 +703,7 @@ async def update_transaction(
     tx = result.scalar_one_or_none()
     if tx is None:
         return None
+    _raise_if_provider_trade(tx)
     # Resolve and lock the holding before anything is read off the row or
     # mutated: a buy this request only adds a note to may have been edited down
     # to fewer units while it waited, and the checks below have to see the units
@@ -609,10 +722,12 @@ async def update_transaction(
     if tx is None:
         return None
     fields = data.model_dump(exclude_unset=True)
+    if fields.keys() - {"notes"}:
+        _raise_if_synced(asset)
     kind = fields.get("kind", tx.kind)
     if fields.get("quantity") is not None and kind != "split":
         # The checks below and the row that is written have to hold the same
-        # number: the column rounds to six decimals, so this does too. A split
+        # number after rounding to the column's scale. A split
         # is left as stated, so a quantity on it is refused rather than
         # rounded down to the zero that "no quantity" looks like.
         fields["quantity"] = stored_quantity(fields["quantity"])
@@ -635,6 +750,7 @@ async def update_transaction(
         date=fields.get("date", tx.date),
         old_units=fields.get("old_units", tx.old_units),
         new_units=fields.get("new_units", tx.new_units),
+        legacy_quantity_precision=tx.legacy_quantity_precision,
         created_at=tx.created_at,
     )
     _validate(
@@ -653,6 +769,8 @@ async def update_transaction(
         # columns would reject.
         for key in ("quantity", "price", "fee"):
             fields.pop(key, None)
+    elif edited.quantity != tx.quantity:
+        tx.legacy_quantity_precision = False
     for key, value in fields.items():
         setattr(tx, key, value)
     await session.flush()
@@ -672,6 +790,7 @@ async def delete_transaction(
     tx = result.scalar_one_or_none()
     if tx is None:
         return None
+    _raise_if_provider_trade(tx)
     # Asset lock first, as in update_transaction and delete_asset: the delete
     # of the entry flushes after it, never before.
     asset = await _lock_asset(session, tx.asset_id, workspace_id)
@@ -684,13 +803,13 @@ async def delete_transaction(
     if tx is None:
         return None
     others = [t for t in await _load_txs(session, tx.asset_id, refresh=True) if t.id != tx.id]
-    # The recompute would clamp a sell that needed the split's units, and that
-    # can close the holding.
-    if tx.kind == "split" and _detect_oversell(others) is not None:
+    # The recompute would clamp a sell that needed the entry's units, which
+    # changes the realized gain and can close the holding.
+    if tx.kind in ("buy", "split") and _detect_oversell(others) is not None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
-                "This split can't be deleted because a later sell depends on its units. "
+                f"This {tx.kind} can't be deleted because a later sell depends on its units. "
                 "Delete or edit that sell first."
             ),
         )
@@ -730,6 +849,8 @@ async def buy_into_holding(
         .with_for_update()
     )
     asset = result.scalar_one_or_none()
+    if asset is not None:
+        _raise_if_synced(asset)
     ledger = [] if asset is None else await _load_txs(session, asset.id)
 
     if asset is None:

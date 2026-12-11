@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useMemo, useRef, useContext, type ReactNode } from 'react'
 import { getAccountLabel, getAccountName, sortAccountsByAbsoluteBalance, sumAccountBalances } from '@/lib/account-utils'
 import { currentMonth, shiftMonth, monthLastDay, monthLabel, monthRange } from '@/lib/month-utils'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { ProjectedTransactionBadge } from '@/components/projected-transaction-badge'
+import { PaybackBadge } from '@/components/payback-badge'
 import {
   Select,
   SelectContent,
@@ -44,6 +45,7 @@ import {
 import { Check, CheckCircle2, CalendarIcon, ChevronDown, Clock, Paperclip, Plus, RotateCcw, ArrowUpDown, HelpCircle, EyeClosed, AlertCircle, LayoutDashboard, Sparkles, Loader2 } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/page-header'
+import { GettingStartedCard } from '@/components/getting-started-card'
 import { PageRefreshButton } from '@/components/page-refresh-button'
 import { BudgetSpendingProgress } from '@/components/budget-spending-progress'
 import { CategoryIcon } from '@/components/category-icon'
@@ -51,7 +53,7 @@ import { CategorySplitBadge, TransactionCategoryIcon } from '@/components/catego
 import { isSplitByCategory, projectedSplitSource } from '@/lib/category-lines'
 import { AccountIcon } from '@/components/account-icon'
 import { TransactionDrillDown, type DrillDownFilter } from '@/components/transaction-drill-down'
-import { TransactionDialog, type TransactionSavePayload } from '@/components/transaction-dialog'
+import { TransactionDialog, type SaveAction, type TransactionSavePayload } from '@/components/transaction-dialog'
 import { extractApiError } from '@/lib/api-errors'
 import { TransactionCalendarView } from '@/components/transaction-calendar-view'
 import { TransactionsViewSwitcher, type TransactionsViewMode } from '@/components/transactions-view-switcher'
@@ -59,6 +61,7 @@ import { RuleDialog, type RuleDialogInitialData } from '@/components/rule-dialog
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useAuth } from '@/contexts/auth-context'
+import { WorkspaceContext, useHasModule } from '@/contexts/workspace-context'
 import { useCollectionFilter } from '@/contexts/collection-filter-context'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
 import type { Rule, Transaction } from '@/types'
@@ -66,12 +69,14 @@ import { formatCompactCurrency, formatCurrency, ltrAmount } from '@/lib/format'
 import { shouldShowPendingBadge } from '@/lib/transaction-status'
 import { readCalendarDateBasis } from '@/lib/transaction-calendar'
 import { listDate } from '@/lib/list-date'
+import { ReportingDateBadge } from '@/components/reporting-date-badge'
 import { WidgetGrid } from '@/components/widget-grid'
 import {
   AgingWidget,
   AssistantWidget,
   CreditCardsWidget,
   InvoicesDueWidget,
+  PluginWidget,
   FlaggedWidget,
   InvoiceTotalsWidget,
   MonthResultWidget,
@@ -81,8 +86,9 @@ import {
   UpcomingWidget,
   type DashboardScope,
 } from '@/components/dashboard-widgets'
-import { DASHBOARD_WIDGETS } from '@/lib/library'
+import { DASHBOARD_WIDGETS, type WidgetEntry } from '@/lib/library'
 import { useLayout } from '@/hooks/use-layout'
+import { usePluginWidgets } from '@/hooks/use-plugin-reports'
 import { useEntryAvailability } from '@/hooks/use-entry-availability'
 import { useLibrary } from '@/contexts/library-context'
 
@@ -144,18 +150,25 @@ export default function DashboardPage() {
   const displayName = user?.preferences?.display_name || ''
   const locale = useDisplayLocale()
   const dateLocale = useDateLocale()
-  const dashboardLayout = useLayout('dashboard')
+  // The installed plugins' widgets join Securo's own (ADR 0034).
+  const { entries: pluginWidgets } = usePluginWidgets()
+  const dashboardLayout = useLayout('dashboard', pluginWidgets)
   const { openLibrary } = useLibrary()
   const [editing, setEditing] = useState(false)
   // A widget this workspace can't run (invoices in a Personal one, the agent
   // with agents off) isn't drawn, but stays in the saved arrangement.
   const unavailable = useEntryAvailability()
-  const availableWidgets = DASHBOARD_WIDGETS.filter((entry) => unavailable(entry) === null)
+  const availableWidgets: WidgetEntry[] = [
+    ...DASHBOARD_WIDGETS.filter((entry) => unavailable(entry) === null),
+    ...(pluginWidgets ?? []),
+  ]
   const availableIds = new Set(availableWidgets.map((entry) => entry.id))
   const gridItems = dashboardLayout.items.filter((item) => availableIds.has(item.id))
   const keptItems = dashboardLayout.items.filter((item) => !availableIds.has(item.id))
   // A widget that isn't on the dashboard doesn't load its data.
   const shows = (id: string) => dashboardLayout.ready && dashboardLayout.ids.includes(id)
+  // A module off the workspace's list answers 404, so its reads are skipped.
+  const hasModule = useHasModule()
 
   const greeting = (() => {
     const hour = new Date().getHours()
@@ -220,6 +233,12 @@ export default function DashboardPage() {
     setSearchParams(params, { replace: true })
   }, [selectedMonth, txViewMode, calendarSelectedDate, setSearchParams])
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
+  // Snapshot of the drill-down rows for "Save & next", so rows a save removes don't shift "next".
+  const [editQueue, setEditQueue] = useState<Transaction[]>([])
+  const nextInQueue = (id: string) => {
+    const index = editQueue.findIndex((tx) => tx.id === id)
+    return index >= 0 ? editQueue[index + 1] ?? null : null
+  }
   const [dialogOpen, setDialogOpen] = useState(false)
   const [createRuleOpen, setCreateRuleOpen] = useState(false)
   const [createRuleInitialData, setCreateRuleInitialData] = useState<RuleDialogInitialData | undefined>(undefined)
@@ -270,7 +289,10 @@ export default function DashboardPage() {
     ),
     [requestedComparisonMonths, availableComparisonMonths, selectedMonth],
   )
-  const comparisonMonths = validComparisonMonths.length > 0 ? validComparisonMonths : defaultMonths
+  // With no months in the URL the server picks the same default (the months
+  // with data among the previous 12), so the chart is asked for at once
+  // instead of after the list of months.
+  const defaultComparison = requestedComparisonMonths.length === 0
 
   useEffect(() => {
     // Only prune once the options have loaded; a failed request must not drop a shared selection.
@@ -325,15 +347,32 @@ export default function DashboardPage() {
   })
 
 
+  // The balance chart always counts rows linked by reimbursements for the
+  // user's share only. The switch to show the gross balance is not offered
+  // in the interface; it may come back later as a setting.
+  const requestedMonths = validComparisonMonths.length > 0 ? validComparisonMonths : defaultMonths
   const { data: balanceHistory, isLoading: balanceHistoryLoading } = useQuery({
-    queryKey: ['dashboard', 'balance-history', selectedMonth, activeAccountIds, comparisonMonths],
+    queryKey: [
+      'dashboard', 'balance-history', selectedMonth, activeAccountIds,
+      defaultComparison ? 'default' : requestedMonths,
+    ],
     queryFn: () => dashboard.balanceHistory(
       monthParam,
       acctIds,
-      comparisonMonths.length > 0 ? comparisonMonths.map((value) => `${value}-01`) : undefined,
+      !defaultComparison && requestedMonths.length > 0
+        ? requestedMonths.map((value) => `${value}-01`)
+        : undefined,
+      true,
     ),
-    enabled: !noAccounts && !comparisonMonthsLoading && shows('balance-flow'),
+    enabled: !noAccounts && (defaultComparison || !comparisonMonthsLoading) && shows('balance-flow'),
   })
+  // What the chart compares to. By default, the months the server used, so
+  // the line drawn always matches the data it came with (a list of months
+  // read later may already count a newer month); the local default only
+  // stands in before the chart answers.
+  const comparisonMonths = defaultComparison
+    ? balanceHistory?.comparison_months ?? requestedMonths
+    : requestedMonths
 
   const { data: currentMonthTxs, isLoading: currentTxLoading } = useQuery({
     queryKey: ['transactions', 'cumulative', selectedMonth, activeAccountIds],
@@ -365,6 +404,7 @@ export default function DashboardPage() {
     queryKey: ['groups', 'all'],
     queryFn: () => groupsApi.list(true),
     staleTime: 60_000,
+    enabled: hasModule('split_groups'),
   })
   const groupNameById = useMemo(() => {
     const map = new Map<string, string>()
@@ -381,7 +421,7 @@ export default function DashboardPage() {
   const { data: budgetComparison } = useQuery({
     queryKey: ['budgets', 'comparison', selectedMonth],
     queryFn: () => budgets.comparison(monthParam),
-    enabled: shows('spending-by-category'),
+    enabled: shows('spending-by-category') && hasModule('budgets'),
   })
 
   const { data: categoriesList } = useQuery({
@@ -402,21 +442,117 @@ export default function DashboardPage() {
   const { data: payeesList } = useQuery({
     queryKey: ['payees'],
     queryFn: payeesApi.list,
+    enabled: hasModule('payees'),
   })
 
   const { data: goalsSummary } = useQuery({
     queryKey: ['goals', 'summary'],
     queryFn: () => goalsApi.summary(3),
-    enabled: shows('goals'),
+    enabled: shows('goals') && hasModule('goals'),
   })
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: TransactionSavePayload & { id: string }) =>
-      transactions.update(id, data),
-    onSuccess: () => {
+  // Not useWorkspace(): the dashboard also renders outside a workspace provider.
+  const canWrite = useContext(WorkspaceContext)?.canWrite ?? false
+
+  // Unlike updateMutation, this leaves the panel and dialog open.
+  // A quick pick sets one row. The toast offers the same rule the transaction
+  // dialog's "Create rule" builds, so the rows like it can follow in one step.
+  const quickCategorizeMutation = useMutation({
+    mutationFn: ({ tx, categoryId }: { tx: Transaction; categoryId: string }) =>
+      transactions.update(tx.id, { category_id: categoryId }),
+    onSuccess: (_result, { tx, categoryId }) => {
       invalidateFinancialQueries(queryClient)
-      setDialogOpen(false)
-      setEditingTx(null)
+      // Without the Rules module there is no rule to offer (the API refuses it).
+      if (!hasModule('rules')) return
+      toast.success(t('dashboard.quickCategorized'), {
+        duration: 8000,
+        action: {
+          label: t('transactions.createRule'),
+          onClick: () => handleCreateRuleFromTransaction({ ...tx, category_id: categoryId }),
+        },
+      })
+    },
+    onError: (err: unknown) => toast.error(extractApiError(err, t('common.error'))),
+  })
+
+  // The queue only fixes the order. A save can change other rows (a quick pick, or
+  // an installment saved for the whole series), so each row is re-read before it
+  // opens. Shared rows belong to another workspace and can't be re-read here.
+  const refreshTx = (tx: Transaction) => (tx.is_shared ? Promise.resolve(tx) : transactions.get(tx.id))
+
+  const findNextToEdit = async (id: string, request: number) => {
+    const start = editQueue.findIndex((tx) => tx.id === id)
+    if (start < 0) return null
+    for (const queued of editQueue.slice(start + 1)) {
+      let fresh: Transaction
+      try {
+        fresh = await refreshTx(queued)
+      } catch (err) {
+        // A row deleted since the panel loaded is skipped. Any other failure stops
+        // here; the row is still in the panel to open again.
+        if ((err as { response?: { status?: number } })?.response?.status === 404) continue
+        if (request === openRequest.current) toast.error(extractApiError(err, t('common.error')))
+        return null
+      }
+      // A row categorized or ignored since the panel loaded no longer belongs in
+      // "Categorize now" (the panel lists neither).
+      if (drillDown?.uncategorized && (fresh.category_id || fresh.is_ignored || isSplitByCategory(fresh))) continue
+      return fresh
+    }
+    return null
+  }
+
+  // Only the latest click opens: an older, slower read must not replace it. Closing
+  // the dialog also moves it on, so a late "Save & next" can't reopen anything.
+  const openRequest = useRef(0)
+  const openFromDrillDown = async (tx: Transaction, queue: Transaction[]) => {
+    const request = ++openRequest.current
+    try {
+      const fresh = await refreshTx(tx)
+      if (request !== openRequest.current) return
+      setEditQueue(queue)
+      setEditingTx(fresh)
+      setDialogOpen(true)
+    } catch (err) {
+      if (request === openRequest.current) toast.error(extractApiError(err, t('common.error')))
+    }
+  }
+
+  // Kept apart from the save, so a lookup the user walked away from can't keep
+  // a newly opened dialog busy.
+  const [loadingNext, setLoadingNext] = useState(false)
+
+  const closeEditDialog = () => {
+    openRequest.current++
+    setLoadingNext(false)
+    setDialogOpen(false)
+    setEditingTx(null)
+    setEditQueue([])
+  }
+
+  const openNextAfterSave = async (id: string, request: number) => {
+    setLoadingNext(true)
+    const next = await findNextToEdit(id, request)
+    if (request !== openRequest.current) return
+    setLoadingNext(false)
+    if (next) setEditingTx(next)
+    else closeEditDialog()
+  }
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, ...data }: TransactionSavePayload & { id: string; action?: SaveAction }) => {
+      // `action` only steers what happens after the save; it is not a field.
+      const payload = { ...data }
+      delete payload.action
+      return transactions.update(id, payload)
+    },
+    onMutate: () => openRequest.current,
+    onSuccess: (_saved, { id, action }, request) => {
+      invalidateFinancialQueries(queryClient)
+      // The dialog was closed (and maybe another row opened) during the save.
+      if (request !== openRequest.current) return
+      if (action === 'saveAndNext') void openNextAfterSave(id, request)
+      else closeEditDialog()
     },
   })
 
@@ -424,8 +560,7 @@ export default function DashboardPage() {
     mutationFn: (id: string) => transactions.delete(id),
     onSuccess: () => {
       invalidateFinancialQueries(queryClient)
-      setDialogOpen(false)
-      setEditingTx(null)
+      closeEditDialog()
     },
   })
 
@@ -433,8 +568,7 @@ export default function DashboardPage() {
     mutationFn: (pairId: string) => transactions.unlinkTransfer(pairId),
     onSuccess: () => {
       invalidateFinancialQueries(queryClient)
-      setDialogOpen(false)
-      setEditingTx(null)
+      closeEditDialog()
     },
   })
 
@@ -728,6 +862,10 @@ export default function DashboardPage() {
     showPendingBadge: boolean
     /** Set when the row is split across categories, to label its parts. */
     splitSource: Transaction | null
+    /** Settlements a credit pays back, to mark it as a payback. */
+    settled_by: Transaction['settled_by']
+    /** Underlying real transaction when this row is not a virtual projection. */
+    txRef: Transaction | null
   }
 
   const [txPerPage, setTxPerPage] = useState<number>(() => {
@@ -780,6 +918,8 @@ export default function DashboardPage() {
         totalInstallments: tx.total_installments,
         showPendingBadge: shouldShowPendingBadge(tx),
         splitSource: isSplitByCategory(tx) ? tx : null,
+        settled_by: tx.settled_by,
+        txRef: tx,
       })
     }
     for (const pt of projectedTxs ?? []) {
@@ -810,6 +950,8 @@ export default function DashboardPage() {
         totalInstallments: null,
         showPendingBadge: false,
         splitSource: projectedSplit,
+        settled_by: undefined,
+        txRef: null,
       })
     }
     rows.sort((a, b) => txSortDesc ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
@@ -855,6 +997,9 @@ export default function DashboardPage() {
     payables: <InvoiceTotalsWidget direction="payable" scope={widgetScope} />,
     'receivables-aging': <AgingWidget scope={widgetScope} />,
     'invoices-due': <InvoicesDueWidget />,
+    ...Object.fromEntries(
+      (pluginWidgets ?? []).map((entry) => [entry.id, <PluginWidget key={entry.id} entry={entry} scope={widgetScope} />]),
+    ),
     'recurring-revenue': <RecurringRevenueWidget scope={widgetScope} />,
     'overview': (
       // A container, so the indicators below lay out by the widget's width, not the screen's.
@@ -1108,6 +1253,10 @@ export default function DashboardPage() {
               onClick={() => setDrillDown({
                 title: t('dashboard.drillDownUncategorized'),
                 uncategorized: true,
+                // The counter above is this workspace's rows: a share of an
+                // expense from another workspace cannot be categorized from
+                // here, so it would sit in the queue forever (#469).
+                workspaceOnly: true,
               })}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1193,6 +1342,9 @@ export default function DashboardPage() {
                         type: 'debit',
                         from: monthStart,
                         to: monthEnd,
+                        // The category total counts only the user's share of
+                        // a split, as the Expenses card does.
+                        ownShare: true,
                       })}
                     >
                       <div className="flex items-center gap-3">
@@ -1641,7 +1793,7 @@ export default function DashboardPage() {
                         {/* Content */}
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <p className="text-sm font-semibold text-foreground truncate leading-tight">{row.description}</p>
+                            <p className="min-w-0 text-sm font-semibold text-foreground truncate leading-tight">{row.description}</p>
                             {row.splitSource && <CategorySplitBadge tx={row.splitSource} compact className="shrink-0 text-[9px] px-1" />}
                             {row.groupId && (
                               <span className="inline-flex items-center text-[9px] font-semibold uppercase tracking-wide text-violet-700 bg-violet-50 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-900 px-1 py-0.5 rounded-full shrink-0">
@@ -1650,6 +1802,7 @@ export default function DashboardPage() {
                                   : row.groupName ?? t('splitGroups.sharedShortBadge')}
                               </span>
                             )}
+                            <PaybackBadge tx={row} />
                             {row.isProjected && (
                               <ProjectedTransactionBadge />
                             )}
@@ -1686,6 +1839,7 @@ export default function DashboardPage() {
                           {!row.accountId && (
                             <p className="text-xs text-muted-foreground mt-0.5">{formatDate(row.date, dateLocale)}</p>
                           )}
+                          {row.txRef && <ReportingDateBadge tx={row.txRef} locale={dateLocale} />}
                         </div>
 
                         {/* Amount */}
@@ -1751,14 +1905,15 @@ export default function DashboardPage() {
                           <TableCell className="py-2.5 ps-5 text-sm text-muted-foreground tabular-nums whitespace-nowrap hidden sm:table-cell">
                             {formatDate(row.date, dateLocale)}
                           </TableCell>
-                          <TableCell className="py-2.5 ps-5 sm:ps-0">
+                          {/* w-full max-w-0: the cell takes the free width and lets the description truncate in it */}
+                          <TableCell className="py-2.5 ps-5 sm:ps-0 w-full max-w-0">
                             <div className="flex items-center gap-3">
                               {row.splitSource
                                 ? <TransactionCategoryIcon tx={row.splitSource} size="lg" />
                                 : <CategoryIcon icon={row.categoryIcon} color={row.categoryColor} size="lg" />}
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <p className="text-sm font-semibold text-foreground truncate">{row.description}</p>
+                                  <p className="min-w-0 text-sm font-semibold text-foreground truncate">{row.description}</p>
                                   {row.splitSource && <CategorySplitBadge tx={row.splitSource} className="shrink-0" />}
                                   {row.groupId && (
                                     <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300 shrink-0 uppercase tracking-wide">
@@ -1767,6 +1922,7 @@ export default function DashboardPage() {
                                         : row.groupName ?? t('splitGroups.sharedShortBadge')}
                                     </span>
                                   )}
+                                  <PaybackBadge tx={row} />
                                   {row.isProjected && (
                                     <ProjectedTransactionBadge />
                                   )}
@@ -1794,6 +1950,7 @@ export default function DashboardPage() {
                                     <Paperclip size={12} className="text-muted-foreground shrink-0" />
                                   )}
                                 </div>
+                                {row.txRef && <ReportingDateBadge tx={row.txRef} locale={dateLocale} />}
                                 <p className="text-xs text-muted-foreground sm:hidden">{formatDate(row.date, dateLocale)}</p>
                               </div>
                             </div>
@@ -1970,6 +2127,8 @@ export default function DashboardPage() {
         }
       />
 
+      {!editing && <GettingStartedCard />}
+
       {editing && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm">
           <p className="text-sm text-muted-foreground">{t('library.editingDashboard')}</p>
@@ -2027,37 +2186,36 @@ export default function DashboardPage() {
             }
             : null
         }
-        onClose={() => setDrillDown(null)}
-        onTransactionClick={(tx) => { setEditingTx(tx); setDialogOpen(true) }}
+        onClose={() => { openRequest.current++; setDrillDown(null) }}
+        onTransactionClick={openFromDrillDown}
+        quickCategorize={canWrite ? {
+          categories: categoriesList ?? [],
+          groups: categoryGroupsList ?? [],
+          onCategorize: (tx, categoryId) =>
+            quickCategorizeMutation.mutateAsync({ tx, categoryId }),
+        } : undefined}
       />
 
       <TransactionDialog
         open={dialogOpen}
-        onClose={() => { setDialogOpen(false); setEditingTx(null) }}
+        onClose={closeEditDialog}
         transaction={editingTx}
+        hasNext={!!editingTx && !!nextInQueue(editingTx.id)}
         categories={categoriesList ?? []}
         categoryGroups={categoryGroupsList ?? []}
-        accounts={(accountsList ?? []).map((a) => ({
-          id: a.id,
-          name: getAccountName(a),
-          display_name: a.display_name,
-          type: a.type,
-          currency: a.currency,
-          secured_asset_id: a.secured_asset_id,
-        }))}
-        onSave={(data) => {
-          if (editingTx) updateMutation.mutate({ id: editingTx.id, ...data })
+        accounts={accountsList ?? []}
+        onSave={(data, _recurring, _installment, _files, action) => {
+          if (editingTx) updateMutation.mutate({ id: editingTx.id, ...data, action })
         }}
         onDelete={() => {
           if (editingTx) deleteMutation.mutate(editingTx.id)
         }}
         onUnlinkTransfer={(pairId) => unlinkTransferMutation.mutate(pairId)}
         onCreateRule={(tx) => {
-          setDialogOpen(false)
-          setEditingTx(null)
+          closeEditDialog()
           handleCreateRuleFromTransaction(tx)
         }}
-        loading={updateMutation.isPending || deleteMutation.isPending || unlinkTransferMutation.isPending}
+        loading={updateMutation.isPending || loadingNext || deleteMutation.isPending || unlinkTransferMutation.isPending}
         error={updateMutation.error ? extractApiError(updateMutation.error) : deleteMutation.error ? extractApiError(deleteMutation.error) : null}
         isSynced={editingTx?.source === 'sync'}
       />

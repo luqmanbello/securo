@@ -5,9 +5,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.module_gate import require_module
+from app.services.module_service import ModuleId
 from app.core.app_clock import app_today
 from app.core.config import get_settings
 from app.core.database import get_async_session
+from app.core.money import MoneyOutOfRange
 from app.core.workspace_context import (
     WorkspaceContext,
     current_workspace,
@@ -25,7 +28,10 @@ from app.schemas.recurring_transaction import (
 )
 from app.services import recurring_price_change_service, recurring_transaction_service
 
-router = APIRouter(prefix="/api/recurring-transactions", tags=["recurring-transactions"])
+router = APIRouter(
+    prefix="/api/recurring-transactions", tags=["recurring-transactions"],
+    dependencies=[Depends(require_module(ModuleId.RECURRING))],
+)
 
 
 @router.get("", response_model=list[RecurringTransactionRead])
@@ -100,6 +106,10 @@ async def create_recurring_transaction(
         return await recurring_transaction_service.create_recurring_transaction(
             session, ctx.workspace.id, ctx.user_id, data
         )
+    except recurring_transaction_service.RecurringConflictError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except MoneyOutOfRange as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
@@ -115,6 +125,8 @@ async def update_recurring_transaction(
         recurring = await recurring_transaction_service.update_recurring_transaction(
             session, recurring_id, ctx.workspace.id, data
         )
+    except MoneyOutOfRange as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     if not recurring:

@@ -19,8 +19,7 @@
     "members": "Участники",
     "addMember": "Добавить участника",
     "addMemberTitle": "Добавить участника",
-    "addMemberDescription": "Пригласите существующего пользователя по email или создайте новую учётную запись, указав пароль.",
-    "addMemberDescriptionExistingOnly": "Пригласите существующего пользователя по электронной почте.",
+    "addMemberDescription": "Приглашение действует только для этого адреса. Человек присоединится, когда примет его.",
     "role": "Роль",
     "roleOwner": "Владелец",
     "roleEditor": "Редактор",
@@ -30,8 +29,6 @@
     "roleEditorHint": "Может читать и записывать все финансовые данные",
     "roleViewerHint": "Только чтение",
     "roleManagerHint": "Внешний администратор с правами владельца",
-    "passwordForNewUsers": "Пароль (только для новых пользователей)",
-    "passwordHint": "Если email ещё не зарегистрирован, этот пароль создаст учётную запись. Пользователь сможет изменить его после входа.",
     "you": "вы",
     "remove": "Удалить участника",
     "removeConfirmTitle": "Удалить участника",
@@ -42,7 +39,6 @@
     "youManageThis": "Вы управляете этим рабочим пространством",
     "saveSuccess": "Рабочее пространство обновлено",
     "saveError": "Не удалось обновить рабочее пространство",
-    "addSuccess": "Участник добавлен",
     "removeSuccess": "Участник удалён",
     "roleUpdated": "Роль обновлена",
     "switcherTitle": "Переключить рабочее пространство",
@@ -61,7 +57,17 @@
     "archiveHint": "Рабочее пространство скрывается из списка и переключателя. Данные сохраняются.",
     "archiveSuccess": "Рабочее пространство архивировано",
     "archiveConfirmTitle": "Архивировать рабочее пространство?",
-    "archiveConfirmDescription": "Рабочее пространство «{{name}}» будет удалено из вашего списка. Данные сохраняются, администратор сможет восстановить его позже."
+    "archiveConfirmDescription": "Рабочее пространство «{{name}}» будет удалено из вашего списка. Данные сохраняются, администратор сможет восстановить его позже.",
+    "sendInvitation": "Отправить приглашение",
+    "invitationSent": "Приглашение отправлено на {{email}}",
+    "invitationLinkHint": "Этот сервер не может отправлять письма. Отправьте эту ссылку на {{email}} сами: она работает один раз и истекает через 7 дней.",
+    "invitationLink": "Ссылка-приглашение",
+    "copyInvitationLink": "Копировать ссылку",
+    "invitationLinkCopied": "Ссылка скопирована",
+    "pendingInvitations": "Ожидающие приглашения",
+    "invitationExpires": "Истекает {{date}}",
+    "revokeInvitation": "Отозвать приглашение",
+    "invitationRevoked": "Приглашение отозвано"
   },
   "app": {
     "name": "Securo",
@@ -131,7 +137,9 @@
     "groupAgents": "ИИ",
     "agents": "Агенты",
     "aiAgents": "ИИ-агенты",
+    "assistant": "Ассистент",
     "documentation": "Документация",
+    "mySubscription": "Моя подписка",
     "collapseSidebar": "Свернуть боковую панель",
     "expandSidebar": "Развернуть боковую панель"
   },
@@ -751,6 +759,16 @@
     "email": "Email",
     "password": "Пароль",
     "forgotPassword": "Забыли пароль?",
+    "forgotPasswordDescription": "Введите адрес электронной почты своей учётной записи, и мы отправим ссылку для выбора нового пароля.",
+    "sendResetLink": "Отправить ссылку для восстановления",
+    "resetSentTitle": "Проверьте почту",
+    "resetSentBody": "Если учётная запись для {{email}} существует, ссылка для восстановления уже в пути. Она скоро истечёт.",
+    "resetUnavailable": "Восстановление пароля по электронной почте не включено на этом сервере. Обратитесь к администратору.",
+    "resetRequestError": "Не удалось отправить ссылку для восстановления. Попробуйте ещё раз.",
+    "resetPasswordDescription": "Выберите новый пароль для своей учётной записи.",
+    "resetPasswordRejected": "Новый пароль не принят. Используйте не менее 8 символов и попробуйте снова.",
+    "resetTokenMissing": "Эта ссылка неполная. Откройте заново ссылку из письма для восстановления или запросите новую.",
+    "resetTokenInvalid": "Эта ссылка для восстановления недействительна или истекла. Запросите новую.",
     "loginDescription": "Войдите, чтобы получить доступ к аккаунту",
     "invalidCredentials": "Неверный email или пароль",
     "serverError": "Не удалось подключиться к серверу. Проверьте соединение или работу бэкенда, затем повторите попытку.",
@@ -761,6 +779,8 @@
     "changePassword": "Изменить пароль",
     "newPassword": "Новый пароль",
     "passwordTooShort": "Пароль должен содержать не менее 8 символов",
+    "passwordTooLong": "Пароль должен содержать не более 72 символов",
+    "resetPassword": "Сбросить пароль",
     "currentPassword": "Текущий пароль",
     "currentPasswordWrong": "Неверный текущий пароль",
     "passwordChanged": "Пароль успешно изменён",
@@ -796,6 +816,7 @@
     "passkeySecondFactorDescription": "Используйте ключ безопасности или ключ доступа устройства, чтобы подтвердить этот вход.",
     "passkeySecondFactorPrompt": "Нажмите кнопку ниже и следуйте запросу ключа безопасности в браузере.",
     "passkeysTitle": "Ключи доступа",
+    "securityAndPrivacy": "Безопасность и конфиденциальность",
     "passkeysDescription": "Используйте ключи безопасности или ключи доступа устройства, чтобы входить без ввода пароля. Зарегистрированные ключи доступа также защищают вход по паролю как второй фактор; вход только по ключу доступа пропускает шаг с кодом аутентификатора, потому что ключ уже подтверждает владение.",
     "passkeysCleanupDescription": "Локальный вход отключён. Вы можете удалять сохранённые ключи доступа, но не добавлять новые.",
     "passkeyLoadError": "Не удалось загрузить ключи доступа",
@@ -887,8 +908,15 @@
     "savingsRateCaption": "дохода в этом месяце сохранено",
     "spendingProjection": "Такими темпами вы потратите {{amount}} к концу месяца",
     "uncategorizedCta": "{{count}} транзакций нужно категоризировать",
+    "uncategorizedCta_one": "{{count}} транзакцию нужно категоризировать",
+    "uncategorizedCta_few": "{{count}} транзакции нужно категоризировать",
+    "uncategorizedCta_many": "{{count}} транзакций нужно категоризировать",
+    "uncategorizedCta_other": "{{count}} транзакций нужно категоризировать",
     "uncategorizedTotal": "На сумму {{amount}}",
     "categorizeNow": "Категоризировать сейчас",
+    "drillDownQuickCategorize": "Выбрать категорию",
+    "quickCategorized": "Категория сохранена. Применить её к похожим операциям с помощью правила?",
+    "drillDownOpenTransaction": "Открыть операцию",
     "allCategorized": "Всё в порядке!",
     "allCategorizedDesc": "Все транзакции категоризированы",
     "assetsValue": "Инвестированные активы",
@@ -911,25 +939,26 @@
   },
   "transactions": {
     "title": "Транзакции",
-    "mortgageAllocation": "Разбивка ипотечного платежа",
+    "mortgageAllocation": "Разбивка платежа по кредиту",
     "mortgagePrincipal": "Погашение основного долга",
     "mortgageInterest": "Проценты",
     "mortgageCurrencyHint": "Укажите все части в {{currency}}.",
     "mortgageSplitPercentages": "Разбивка платежа: {{principal}}% основного долга / {{interest}}% процентов",
     "mortgagePaymentTotal": "Сумма частей: {{currency}} {{total}}; платёж: {{currency}} {{payment}}",
     "saveMortgageAllocation": "Сохранить разбивку",
-    "mortgageSaved": "Разбивка ипотечного платежа сохранена",
-    "mortgageRemoved": "Разбивка ипотечного платежа удалена",
+    "mortgageSaved": "Разбивка платежа по кредиту сохранена",
+    "mortgageRemoved": "Разбивка платежа по кредиту удалена",
     "removeMortgageAllocation": "Удалить разбивку",
     "mortgageSaveError": "Не удалось сохранить разбивку. Проверьте, что сумма частей равна платежу.",
     "mortgageSavedSummary": "Сохранённые суммы: {{currency}} {{principal}} основного долга ({{principalPercentage}}%) и {{currency}} {{interest}} процентов ({{interestPercentage}}%)",
-    "mortgageHistoricalNote": "Этот платёж предшествует записанному остатку по ипотеке. Разбивка сохраняется, но долг повторно не уменьшается.",
+    "mortgageHistoricalNote": "Этот платёж предшествует записанному остатку по кредиту. Разбивка сохраняется, но долг повторно не уменьшается.",
     "mortgageBankManagedNote": "Остаток по этому кредиту сообщает банк, поэтому разбивка сохраняется без повторного проведения основного долга.",
     "section": "Финансы",
     "monthPrevious": "Предыдущий месяц",
     "monthNext": "Следующий месяц",
     "description": "Описание",
     "originalDescription": "Исходное описание",
+    "providerCategory": "Категория банка",
     "restoreOriginalDescription": "Восстановить исходное",
     "amount": "Сумма",
     "status": "Статус",
@@ -955,6 +984,7 @@
     "addedToExistingRule": "Правило обновлено. Будущие совпадения будут использовать эту категорию.",
     "duplicateRuleCondition": "Это правило уже содержит такое совпадение.",
     "saveAndNew": "Сохранить и добавить",
+    "saveAndNext": "Сохранить и далее",
     "saveAndDuplicate": "Сохранить и дублировать",
     "moreSaveOptions": "Другие варианты сохранения",
     "created": "Транзакция создана",
@@ -1019,6 +1049,15 @@
     "unflagAction": "Снять отметку",
     "flagSuccess": "Транзакция отмечена",
     "unflagSuccess": "Отметка снята",
+    "paid": "Оплачено",
+    "unpaid": "Не оплачено",
+    "onlyUnpaid": "Только неоплаченные",
+    "markPaid": "Отметить как оплаченное",
+    "markUnpaid": "Отметить как неоплаченное",
+    "markPaidHint": "Деньги уже ушли со счёта или поступили на него",
+    "markUnpaidHint": "Отметить строку как ещё не оплаченную или не полученную",
+    "paidSuccess": "Отмечено как оплаченное",
+    "unpaidSuccess": "Отмечено как неоплаченное",
     "flagFilterAll": "Все отмеченные",
     "flagFilterOverdue": "Просроченные",
     "flagFilterSoon": "На этой неделе",
@@ -1039,11 +1078,35 @@
       "nextWeek": "Через неделю",
       "nextMonth": "Через месяц"
     },
+    "newBadge": "Новая",
+    "newBadgeTooltip": "Пришла из синхронизации или импорта и ещё не открыта",
+    "onlyUnread": "Только новые транзакции",
+    "onlyUnreadShort": "Только новые",
+    "unreadRows": "Новые транзакции",
+    "unreadCount_one": "{{count}} транзакция на проверку",
+    "unreadCount_few": "{{count}} транзакции на проверку",
+    "unreadCount_many": "{{count}} транзакций на проверку",
+    "unreadCount_other": "{{count}} транзакции на проверку",
+    "unreadCount_zero": "Нечего проверять",
+    "markAllRead": "Отметить все как прочитанные в этом рабочем пространстве ({{count}})",
+    "unreadOutsideFilters": "Вне этих фильтров: {{count}}",
+    "markAllReadPending": "Отмечаем как прочитанные",
+    "markAllReadDone": "Все транзакции отмечены как прочитанные",
     "statusCleared": "Проведена",
     "sortAsc": "Сортировка по возрастанию",
     "sortDesc": "Сортировка по убыванию",
     "syncedInfo": "Транзакция, синхронизированная с банком: сумму, дату и счёт изменить нельзя",
     "syncedAmountDateError": "Нельзя изменить сумму или дату синхронизированной транзакции",
+    "amountErrors": {
+      "notPositive": "Сумма должна быть больше нуля.",
+      "tooSmall": "Сумма должна быть не меньше 0,01.",
+      "tooLarge": "Сумма больше, чем может сохранить Securo.",
+      "convertedNegative": "Пересчитанная сумма не может быть отрицательной.",
+      "convertedTooLarge": "Пересчитанная сумма больше, чем может сохранить Securo.",
+      "rateNotPositive": "Обменный курс не может быть отрицательным. Нулевой курс принимается, только если пересчитанная сумма округляется до нуля.",
+      "rateTooLarge": "Обменный курс больше, чем может сохранить Securo.",
+      "required": "Введите сумму."
+    },
     "uncategorized": "Без категории",
     "selected": "выбрано",
     "summaryCount": "{{count}} транзакций",
@@ -1098,7 +1161,7 @@
     "attachmentDeleted": "Вложение удалено",
     "attachmentDeleteConfirm": "Удалить это вложение?",
     "attachmentTooLarge": "Файл слишком большой. Максимальный размер — 10 МБ.",
-    "attachmentTypeNotAllowed": "Тип файла не поддерживается. Допустимые: jpg, jpeg, png, webp, gif, heic, pdf",
+    "attachmentTypeNotAllowed": "Тип файла не поддерживается. Допустимые: {{types}}",
     "attachmentMaxReached": "Достигнуто максимальное количество вложений",
     "attachmentRenamed": "Вложение переименовано",
     "attachmentRename": "Переименовать",
@@ -1204,8 +1267,10 @@
     "calendarAccountCount": "{{count}} счетов",
     "calendarAllAccounts": "Все счета",
     "calendarEndBalance": "Итоговый баланс",
-    "calendarItemCount": "{{count}} запись",
-    "calendarItemCount_plural": "{{count}} записей",
+    "calendarItemCount_one": "{{count}} запись",
+    "calendarItemCount_other": "{{count}} записи",
+    "calendarItemCount_few": "{{count}} записи",
+    "calendarItemCount_many": "{{count}} записей",
     "calendarProjectedCount": "{{count}} запланировано",
     "calendarProjected": "Запланировано",
     "projected": "Прогнозируемая",
@@ -1225,6 +1290,7 @@
     "calendarActivityTrend": "Дневная активность",
     "calendarNoActivity": "В этом месяце нет активности",
     "calendarNoMovements": "Нет операций",
+    "calendarMonthOutOfRange": "Этот месяц слишком далеко от сегодняшнего дня.",
     "calendarActualNet": "Фактический итог",
     "calendarTransfersExcluded": "Переводы не учитываются как приход или расходы",
     "invoiceBadge": "Invoice {{number}}",
@@ -1232,7 +1298,13 @@
     "invoiceBadgeTooltip": "Эта операция закрывает счёт. Открыть.",
     "suggestionBadge": "Вопрос",
     "suggestionBadgeTooltip": "Платёж может закрыть этот счёт. Откройте очередь, чтобы ответить.",
-    "clearGroupFilter": "Сбросить фильтр группы"
+    "clearGroupFilter": "Сбросить фильтр группы",
+    "attachmentNoPreview": "Для этого файла нет предпросмотра. Скачайте его, чтобы открыть.",
+    "reimbursementFilter": "Возмещения",
+    "reimbursementLinked": "Связанные с возмещениями",
+    "reimbursementAnchor": "Есть возмещения",
+    "reimbursementCounterpart": "Является возмещением",
+    "reimbursementUnlinked": "Не связаны"
   },
   "accounts": {
     "title": "Счета",
@@ -1388,6 +1460,21 @@
     "connectorNotConfigured": "Этот коннектор требует настройки. Укажите необходимые учётные данные, чтобы активировать его.",
     "connectorAskAdmin": "Этот коннектор не настроен. Попросите администратора настроить его.",
     "noConnectorsAvailable": "Нет доступных коннекторов банков",
+    "hostedConnectors": {
+      "pluggy": {
+        "name": "Банки Бразилии",
+        "description": "Подключите счета в банках Бразилии, чтобы балансы и операции всегда были актуальны."
+      },
+      "enable_banking": {
+        "name": "Банки Европы",
+        "description": "Банки в Европе."
+      },
+      "simplefin": {
+        "name": "Банки США и Канады",
+        "description": "Банки в США и Канаде."
+      },
+      "unavailable": "Сейчас недоступно. Попробуйте позже."
+    },
     "selectCountry": "Выберите страну",
     "selectCountryDesc": "Выберите страну, в которой находится ваш банк",
     "selectBank": "Выберите банк",
@@ -1534,7 +1621,9 @@
     "syncAssetsHint": "Если выключено, это подключение синхронизирует счета и транзакции, но не изменяет инвестиционные активы провайдера.",
     "initialSyncSettings": "Параметры синхронизации",
     "initialSyncSettingsDesc": "Выберите, что Securo должен импортировать перед открытием коннектора.",
-    "continueToConnector": "Перейти к коннектору"
+    "continueToConnector": "Перейти к коннектору",
+    "providerFailed": "Банковский провайдер не смог выполнить запрос. Повторите попытку через мгновение.",
+    "syncFailed": "Синхронизация не удалась. Повторите попытку через мгновение."
   },
   "settings": {
     "rules": "Правила",
@@ -1578,6 +1667,9 @@
     "saved": "Бюджеты сохранены",
     "budgetFor": "Бюджет для {{category}}",
     "invalidAmount": "Введите допустимую сумму не меньше нуля.",
+    "amountTooSmall": "Лимит бюджета должен быть не меньше 0,01.",
+    "amountTooLarge": "Лимит бюджета слишком велик.",
+    "amountNegative": "Лимит бюджета не может быть отрицательным.",
     "repeatEveryMonthFor": "Повторять бюджет «{{category}}» каждый месяц",
     "previousMonth": "Прошлый месяц",
     "nextMonth": "Следующий месяц",
@@ -1671,10 +1763,13 @@
     "trackingWallet": "Кошелек",
     "wallet": "Кошелек",
     "selectWallet": "Выберите кошелек",
-    "walletHint": "Отслеживайте эту цель по суммарной стоимости всех активов в выбранном кошельке."
+    "walletHint": "Отслеживайте эту цель по суммарной стоимости всех активов в выбранном кошельке.",
+    "saveFailed": "Не удалось сохранить цель. Попробуйте ещё раз."
   },
   "recurring": {
     "makeFromTransaction": "Новая регулярная операция из этой операции",
+    "duplicate": "Регулярная операция с таким же описанием, частотой и датой начала уже существует",
+    "alreadyLinked": "Эта операция уже относится к регулярной операции",
     "title": "Регулярные транзакции",
     "add": "Добавить регулярную",
     "edit": "Редактировать регулярную",
@@ -1737,10 +1832,13 @@
   "rules": {
     "searchPlaceholder": "Поиск правил...",
     "filterAllCategories": "Все категории",
+    "filterByCategory": "Фильтр по категории",
     "filterAllStatuses": "Все статусы",
+    "filterByStatus": "Фильтр по статусу",
     "filterActiveOnly": "Только активные",
     "filterInactiveOnly": "Только неактивные",
     "filterAllActions": "Все действия",
+    "filterByAction": "Фильтр по действию",
     "noFilterResults": "Ни одно правило не соответствует этим фильтрам",
     "preview": "Предпросмотр",
     "previewMatched": "совпадений: {{matched}}",
@@ -1790,6 +1888,14 @@
     "sectionHint": "Как категоризировать транзакции.",
     "resetAndReapplyAll": "Сбросить и применить заново",
     "confirmResetAndReapplyAll": "Сбросить категории, примечания и описания, изменённые правилами, у совпадающих транзакций, затем заново применить все активные правила?",
+    "scanForTransfers": "Найти переводы",
+    "scanningForTransfers": "Поиск...",
+    "confirmScanForTransfers": "Просмотреть всю историю и сопоставить переводы между разными счетами? Переводы, разъединённые вручную, могут быть сопоставлены снова. На большой истории это может занять некоторое время.",
+    "transferScanCreated_one": "Создана {{count}} пара переводов",
+    "transferScanCreated_few": "Создано {{count}} пары переводов",
+    "transferScanCreated_many": "Создано {{count}} пар переводов",
+    "transferScanCreated_other": "Создано {{count}} пары переводов",
+    "transferScanNone": "Новых пар переводов не найдено",
     "add": "Добавить",
     "created": "Правило создано",
     "createdAndApplied": "Правило создано и применено к {{count}} транзакциям",
@@ -1826,6 +1932,11 @@
     "invalidDescriptionValue": "Описание обязательно и должно содержать не более 500 символов.",
     "setPayee": "Установить получателя",
     "selectPayee": "Выберите получателя...",
+    "assignedPayeesHiddenHint": "Получатели, уже используемые в других правилах, скрыты.",
+    "allPayeesAssignedHint": "Все получатели уже используются в других правилах.",
+    "showingAllPayeesHint": "Отображаются также получатели, уже используемые в других правилах.",
+    "showAllPayees": "Показать всех",
+    "hideAssignedPayees": "Скрыть назначенных",
     "appendNotes": "Добавить теги/примечания",
     "ignoreAction": "Игнорировать транзакцию",
     "ignoreActionHint": "(значение не требуется)",
@@ -1847,6 +1958,7 @@
     "fieldDate": "Дата",
     "fieldStatus": "Статус",
     "fieldProviderCategory": "Категория провайдера",
+    "providerCategoryHint": "Название от самого банка, на его языке (например, «Groceries»). Выберите одно из уже полученных этим рабочим пространством.",
     "opContains": "содержит",
     "opNotContains": "не содержит",
     "opEquals": "равно",
@@ -2175,9 +2287,10 @@
     "summaryHoldings": "создано позиций: {{created}}, найдено: {{matched}}",
     "summarySkipped": "уже импортировано: {{count}}",
     "rowsSkipped": "Строк будет пропущено: {{count}}",
+    "reasonColumn": "Причина",
     "rowError": "Строка {{row}} ({{ticker}}): {{reason}}",
     "moreErrors": "и ещё {{count}}",
-    "moreRows": "и ещё {{count}} заявок",
+    "showAllRows": "Показать все строки ({{count}})",
     "field": {
       "ticker": "Тикер",
       "date": "Дата",
@@ -2243,6 +2356,14 @@
     "colReturn": "Доходность",
     "colBalance": "Итого",
     "colPortfolioPct": "% порт.",
+    "colDates": "Период",
+    "colAvgBuyPrice": "Ср. покупка",
+    "colAvgSellPrice": "Ср. продажа",
+    "colInvested": "Вложено",
+    "colProceeds": "Выручка",
+    "colResult": "Результат",
+    "soldRealized": "Реализовано",
+    "soldTotalsTitle": "Реализованный результат по средней стоимости, суммируется по валютам без конвертации",
     "addBuys": "добавить покупки",
     "ledgerTitle": "Транзакции",
     "noLedgerYet": "Пока нет транзакций по этому активу.",
@@ -2257,6 +2378,7 @@
     "txSell": "Продажа",
     "txSplit": "Сплит",
     "txFee": "Комиссия",
+    "txSyncedHint": "Импортировано из банка. Синхронизация поддерживает эту сделку в актуальном состоянии, поэтому её нельзя изменить здесь.",
     "txSaved": "Транзакция сохранена",
     "txDeleted": "Транзакция удалена",
     "editTransaction": "Редактировать транзакцию",
@@ -2297,9 +2419,21 @@
     "lastUpdated": "Обновлено {{when}}",
     "refreshPrice": "Обновить цену",
     "refreshAllPrices": "Обновить цены",
-    "refreshAllPricesDone": "Обновлено {{refreshed}} цен, {{skipped}} без новой котировки",
+    "refreshAllPricesDone": "{{updated}}, {{skipped}}",
+    "refreshAllPricesUpdated_one": "Обновлена {{count}} цена",
+    "refreshAllPricesUpdated_few": "Обновлены {{count}} цены",
+    "refreshAllPricesUpdated_many": "Обновлено {{count}} цен",
+    "refreshAllPricesUpdated_other": "Обновлено {{count}} цены",
+    "refreshAllPricesNoQuote_one": "{{count}} без новой котировки",
+    "refreshAllPricesNoQuote_few": "{{count}} без новой котировки",
+    "refreshAllPricesNoQuote_many": "{{count}} без новой котировки",
+    "refreshAllPricesNoQuote_other": "{{count}} без новой котировки",
+    "refreshAllPricesLeftOut_one": "{{count}} пропущена",
+    "refreshAllPricesLeftOut_few": "{{count}} пропущены",
+    "refreshAllPricesLeftOut_many": "{{count}} пропущено",
+    "refreshAllPricesLeftOut_other": "{{count}} пропущено",
     "refreshAllPricesNone": "Нет активов с рыночной ценой для обновления",
-    "refreshAllPricesRateLimited": "Поставщик рыночных данных сейчас ограничивает запросы. До остановки обновилось {{refreshed}} цен, а {{skipped}} пропущено. Повторите попытку через минуту.",
+    "refreshAllPricesRateLimited": "Поставщик рыночных данных сейчас ограничивает запросы. До остановки: {{updated}}, {{skipped}}. Повторите попытку через минуту.",
     "priceRefreshed": "Цена обновлена",
     "purchaseDate": "Дата покупки",
     "purchasePrice": "Цена покупки",
@@ -2351,6 +2485,9 @@
     "newWallet": "Новый кошелёк",
     "editWallet": "Редактировать кошелёк",
     "deleteWallet": "Удалить кошелёк",
+    "reorder": "Перетащите, чтобы изменить порядок: {{name}}",
+    "moveUp": "Переместить вверх",
+    "moveDown": "Переместить вниз",
     "walletName": "Название",
     "walletNamePlaceholder": "например, Акции США, Долгосрочные облигации",
     "walletColor": "Цвет",
@@ -2373,7 +2510,87 @@
     "chartDrawMode": "Отображение графика",
     "chartStacked": "С накоплением",
     "chartLines": "Линии",
+    "chartPeriod": "Период графика",
+    "rangeAll": "Всё",
+    "chartInvested": "Чистые вложения",
+    "chartInvestedHint": "Чистые вложения: покупки и комиссии за вычетом выручки от продаж, по курсу каждого дня",
     "portfolioValue": "Стоимость портфеля",
+    "tabPerformance": "Доходность",
+    "performanceTitle": "Доходность портфеля",
+    "performanceDescription": "Посмотрите, как менялась доходность ваших инвестиций со временем.",
+    "performancePeriod": "Период",
+    "performanceCompare": "Сравнить",
+    "performanceMethodology": "Как рассчитывается доходность",
+    "performanceRemoveBenchmark": "Убрать {{name}}",
+    "performancePercentagePoints": "{{value}} п.п.",
+    "performanceExcessLabel": "Портфель относительно индекса",
+    "performanceSelectionCount": "Выбрано: {{count}}",
+    "performanceScope": "Состав портфеля",
+    "performanceAllAssets": "Весь портфель",
+    "performanceCustomAssets": "Кошельки или активы",
+    "performanceSelectAssets": "Выбрать кошельки и активы",
+    "performanceBenchmarks": "Индексы сравнения",
+    "performanceRisk": "Риск",
+    "performanceRiskHint": "Наблюдения с {{start}} по {{end}} ({{observations}} доходностей). Для Sharpe, Sortino и Calmar нужно не менее 60 доходностей.",
+    "performanceRiskHintLimited": "Наблюдения с {{start}} по {{end}} ({{observations}} доходностей). Период ограничен доступными оценками; для Sharpe, Sortino и Calmar нужно не менее 60 доходностей.",
+    "performanceRiskSeries": "Ряд",
+    "performanceRiskObservations": "Доходности",
+    "performanceRiskAnnualizedReturn": "Годовая доходность",
+    "performanceRiskPortfolio": "Портфель",
+    "performanceRiskVolatility": "Волатильность",
+    "performanceRiskMaxDrawdown": "Максимальная просадка",
+    "performanceRiskSharpe": "Sharpe",
+    "performanceRiskSortino": "Sortino",
+    "performanceRiskCalmar": "Calmar",
+    "performanceAddBenchmark": "Найдите ещё один бенчмарк для добавления.",
+    "performanceBenchmarkLimit": "Одновременно можно сравнить до пяти бенчмарков.",
+    "performanceNoSelection": "Выберите хотя бы один кошелёк или актив для расчёта доходности.",
+    "performanceExcessVs": "Превышение",
+    "benchmarkSearchPlaceholder": "Найти индекс, ETF, акцию или криптовалюту по названию или символу…",
+    "benchmarkSearchHint": "Сравните свой портфель с индексами, ETF, фондами, акциями или криптовалютами, такими как S&P 500, Ibovespa или Bitcoin.",
+    "benchmarkNoResults": "Подходящие бенчмарки не найдены.",
+    "changeBenchmark": "Изменить индекс",
+    "portfolioReturn": "Валовая доходность портфеля",
+    "benchmarkReturn": "Доходность индекса",
+    "excessReturn": "Избыточная доходность",
+    "performanceNoData": "Для этого периода недостаточно истории портфеля.",
+    "performanceNoPortfolio": "В активной коллекции нет инвестиционных кошельков для сравнения.",
+    "performanceLoadError": "Не удалось загрузить данные о доходности.",
+    "performanceSourceError": "Ошибка в источнике данных. Попробуйте ещё раз.",
+    "performanceSourceRateLimited": "Источник данных ограничивает запросы. Попробуйте позже.",
+    "performanceSourceNoData": "Источник данных не вернул историю за этот период.",
+    "performanceSourceNoFxRate": "Пока нет сохранённого курса, чтобы пересчитать этот индекс в валюту вашего портфеля.",
+    "performanceRetryBenchmark": "Повторить для {{name}}",
+    "performanceViewSave": "Сохранить представление",
+    "performanceViewNamePlaceholder": "Назовите этот выбор (напр. Пенсия)",
+    "performanceViewUpdate": "Обновить «{{name}}»",
+    "performanceViewDelete": "Удалить «{{name}}»",
+    "performanceViewSaved": "Представление «{{name}}» сохранено",
+    "performanceViewDeleted": "Представление «{{name}}» удалено",
+    "performanceViewSaveError": "Не удалось сохранить представление",
+    "performanceViewGone": "Представление «{{name}}» больше не существует. Выбор сохранён, его можно сохранить как новое представление.",
+    "performanceSelectedPeriod": "Выбранный период",
+    "performanceClearSelection": "Сбросить выбор",
+    "performanceDragHint": "Проведите по графику, чтобы увидеть доходность за любой период.",
+    "performanceChartLabel": "График доходности портфеля",
+    "performanceKeyboardHint": "Когда график в фокусе, стрелками выбирайте дату, Enter или пробелом отметьте начало, а затем конец периода, Esc сбрасывает выбор.",
+    "performanceRangeStartMarked": "Начало периода отмечено: {{date}}. Перейдите к конечной дате и нажмите Enter или пробел.",
+    "performanceBenchmarkFrom": "с {{date}}",
+    "performanceCashFlowHint": "Взвешенная по времени валовая доходность: изменение за каждый период без учёта пополнений и выводов, сложенное по периодам. Пополнения и выводы никогда не считаются прибылью или убытком.",
+    "performanceMethod": "Метод расчёта",
+    "performanceMethodTimeWeighted": "Взвешенная по времени",
+    "performanceMethodMoneyWeighted": "Взвешенная по деньгам",
+    "performanceMoneyWeightedHint": "Взвешенная по деньгам валовая доходность (IRR): единая ставка, при которой то, что у вас было, плюс пополнения и минус выводы, вырастает до текущей стоимости вложений, с начислением за время, пока деньги были вложены. В отличие от взвешенной по времени, важен момент: пополнение перед ростом её повышает, перед падением — снижает. Каждый ориентир считается так же, как если бы те же суммы вносились в него или выводились из него в те же дни.",
+    "performanceDashboardHint": "Прошлые значения здесь могут отличаться от панели. После импорта сделок страница «Активы» восстанавливает по ним историю подключённой инвестиции, а эта вкладка учитывает стоимость до вычета подоходного налога. Панель сохраняет остатки, которые банк сообщил на каждую дату.",
+    "performanceBenchmarkCurrencyHint": "Индексы в другой валюте пересчитываются в валюту портфеля по курсу каждого дня, поэтому их доходность включает изменение курса, как и у ваших собственных зарубежных активов.",
+    "performanceTradeImportHint": "Заполняет историю сделок каждой подключённой инвестиции (покупки и погашения, с себестоимостью, средней ценой и реализованной прибылью) из вашего банка. Доходность использует эти сделки там, где они сходятся с количеством бумаг, которое сообщает банк. Импорт начнётся при следующей синхронизации и добавит запросы к вашим банковским подключениям.",
+    "performanceTradeImportAction": "Импортировать историю сделок",
+    "performanceTradeImportEnabled": "Сделки будут импортированы при следующей синхронизации.",
+    "performanceTradeImportError": "Не удалось включить импорт сделок.",
+    "performanceTradeImportIssues": "Не удалось импортировать операции по этим активам, поэтому их доходность оценивается по стоимости, которую сообщает банк:",
+    "performanceTradeImportIncomplete": "Неполная история",
+    "performanceTradeImportNoHistory": "Банк не предоставил историю",
+    "performanceTradeImportRetry": "Повторить",
     "total": "Итого",
     "confirmRegenerateTitle": "Перегенерировать значения?",
     "confirmRegenerate": "Параметры роста изменены. Все автоматически сгенерированные значения будут удалены и пересчитаны. Ручные значения сохранятся.",
@@ -2393,6 +2610,8 @@
     "rangeYtd": "СНГ",
     "range12m": "12М",
     "range2y": "2Г",
+    "range3y": "3Г",
+    "range5y": "5Л",
     "rangeThisMonth": "Этот месяц",
     "rangeLastMonth": "Прошлый месяц",
     "periodPrev": "Предыдущий период",
@@ -2508,6 +2727,8 @@
       },
       "share": "Доля",
       "computed": "Рассчитано плагином",
+      "periodTrimmed": "Отчёты плагинов охватывают не более двух лет. Показан период с {{from}} по {{to}}.",
+      "periodTooLong": "Отчёт плагина охватывает не более двух лет. Выберите более короткий период.",
       "totalRow": "Итого",
       "page": "Страница {{page}} из {{pages}}",
       "previousPage": "Предыдущая страница",
@@ -2653,6 +2874,7 @@
     "create": "Создать",
     "loading": "Загрузка...",
     "retry": "Повторить",
+    "databaseBusy": "Экземпляр достиг лимита подключений к базе данных. Повторите попытку через мгновение.",
     "error": "Ошибка",
     "success": "Успешно",
     "noIconsFound": "Иконки не найдены",
@@ -2764,6 +2986,10 @@
     "searchTransaction": "Поиск транзакций по описанию...",
     "selectedTransaction": "Выбрано",
     "settled": "Расчёт записан",
+    "linkableHint": "Связать можно только ту часть поступления, которая ещё не возвращена.",
+    "errorExceedsAmount": "Расчёты, связанные с этим поступлением, превысили бы его сумму.",
+    "errorOnlyReceiver": "Связать входящую транзакцию может только тот, кто получает деньги.",
+    "errorReceiverCurrency": "Выберите свою входящую транзакцию в валюте расчёта.",
     "settlements": "Расчёты",
     "recordSettlement": "Записать расчёт",
     "noSettlements": "Пока нет расчётов.",
@@ -2783,6 +3009,7 @@
     "shareEqual": "Поровну",
     "shareExact": "Точные суммы",
     "sharePercent": "Проценты",
+    "shareSettlement": "Возврат (расчёт)",
     "percentSum": "Сумма: {{total}}%",
     "amountSum": "Сумма: {{total}} / {{target}} {{currency}}",
     "equalHint": "Каждый выбранный участник получает равную долю.",
@@ -2828,6 +3055,7 @@
   },
   "backup": {
     "button": "Резервное копирование",
+    "exportMyData": "Экспортировать мои данные",
     "downloading": "Загрузка...",
     "success": "Резервная копия успешно загружена",
     "error": "Не удалось загрузить резервную копию",
@@ -2919,6 +3147,7 @@
     "retentionCount": "Keep latest",
     "nextRun": "Next run",
     "secretNotice": "Backups intentionally exclude user auth data, passkeys, provider credentials, and bank tokens.",
+    "readOnlyNotice": "Это рабочее пространство доступно вам только для чтения: резервные копии можно скачать, но нельзя создавать, планировать или восстанавливать.",
     "scheduleLabel": "Schedule",
     "restoreError": "Could not restore backup",
     "scheduleDescription": "Фоновые процессы ежечасно проверяют включённые расписания. Чтобы запланированные ZIP-файлы сохранялись, в развёртывании необходимо включить постоянное хранилище резервных копий.",
@@ -2949,6 +3178,35 @@
     "menuItem": "Проверить обновления"
   },
   "admin": {
+    "email": {
+      "title": "Эл. почта",
+      "enabled": "Почта включена",
+      "disabled": "Почта выключена",
+      "description": "Как отправляются письма для восстановления пароля. Провайдер и отправитель берутся из настроек сервера.",
+      "disabledNote": "Включите EMAIL_ENABLED на сервере, чтобы отправлять ссылки для восстановления.",
+      "provider": "Провайдер",
+      "providerSmtp": "Сервер SMTP",
+      "providerResend": "Resend",
+      "sender": "Отправитель",
+      "senderMissing": "Не задан",
+      "templatesTitle": "Письмо для восстановления",
+      "templatesDescription": "То, что прочитает человек. Переменные: {app_name}, {link} и {minutes}; {link} должен стоять один в отдельной строке, и ничто другое не может быть ссылкой.",
+      "firstAccessTitle": "Письмо для первого входа",
+      "firstAccessDescription": "Отправляется, когда для человека открывают учётную запись, чтобы он выбрал первый пароль. Переменные: {app_name}, {link} и {lifetime}; {link} должен стоять один в отдельной строке, и ничто другое не может быть ссылкой.",
+      "subject": "Тема",
+      "body": "Текст",
+      "linkRequired": "В тексте должна быть {link}.",
+      "linkInSubject": "Тема не может содержать {link} или адрес.",
+      "linkOnce": "В теле должен быть {link} ровно один раз.",
+      "linkAlone": "Переменная {link} должна стоять одна в своей строке.",
+      "otherLink": "Сообщение не может вести никуда, кроме {link}.",
+      "restoreDefault": "Вернуть текст по умолчанию",
+      "save": "Сохранить шаблоны",
+      "saved": "Шаблоны сохранены",
+      "saveFailed": "Не удалось сохранить шаблоны",
+      "languageEn": "Английский",
+      "languagePt": "Португальский"
+    },
     "users": {
       "title": "Управление пользователями",
       "searchPlaceholder": "Поиск пользователей...",
@@ -2967,16 +3225,24 @@
       "updated": "Пользователь обновлён",
       "deleted": "Пользователь удалён",
       "confirmDeleteTitle": "Удалить пользователя?",
-      "confirmDeleteDesc": "Это навсегда удалит пользователя {{email}} и все его данные. Это действие нельзя отменить.",
-      "resetPassword": "Сброс пароля",
-      "resetPasswordPlaceholder": "Оставьте пустым, чтобы сохранить текущий",
+      "confirmDeleteDesc": "Это навсегда удалит пользователя {{email}} и рабочие пространства, доступ к которым есть только у него. То, что он добавил в чужие рабочие пространства, сохранится. Это действие нельзя отменить.",
+      "soleOwner": "В «{{workspace}}» есть другие участники, но нет другого владельца. Назначьте одного из них владельцем или удалите их, прежде чем удалять этого пользователя.",
+      "reason": "Причина",
+      "reasonPlaceholder": "Почему вносится это изменение?",
+      "reasonHint": "Записывается в журнал доступа и видно затронутой учётной записи.",
       "addDesc": "Создайте новую учётную запись пользователя с доступом к приложению.",
       "adminRole": "Права администратора",
       "enabled": "Вкл",
-      "disabled": "Выкл"
+      "disabled": "Выкл",
+      "pending": "Ожидает",
+      "pendingEmail": "Запрошен {{email}}, ожидает владельца",
+      "emailPendingHint": "Адрес меняется только после подтверждения владельцем."
     },
     "settings": {
       "title": "Настройки администратора",
+      "managedTitle": "Этим экземпляром управляет Securo",
+      "managedDesc": "Параметры экземпляра на этой странице задаёт тот, кто обслуживает экземпляр. Они действуют для всех и здесь не меняются.",
+      "managedReadOnly": "Настроено Securo",
       "registrationTitle": "Регистрация",
       "registration": "Разрешить регистрацию пользователей",
       "registrationDesc": "Если отключено, только администраторы могут создавать новые учётные записи.",
@@ -3033,7 +3299,209 @@
     "skip": "Пропустить тур",
     "next": "Далее",
     "back": "Назад",
-    "finish": "Начать работу"
+    "finish": "Начать работу",
+    "gettingStarted": "Ваши первые шаги",
+    "gettingStartedDesc": "Возвращайтесь к этому списку в любое время. Каждый шаг отмечается сам."
+  },
+  "onboardingChat": {
+    "hello": "Привет! Я Securo. Пара быстрых нажатий, и я всё настрою под ваши цели.",
+    "askName": "Как к вам обращаться?",
+    "namePlaceholder": "Ваше имя",
+    "niceNamed": "Приятно познакомиться, {{name}}.",
+    "niceAnon": "Без проблем.",
+    "askAudience": "Для кого это?",
+    "audiences": {
+      "personal": "Только для меня",
+      "couple": "Для меня и партнёра или семьи",
+      "business": "Для моего бизнеса"
+    },
+    "askBusinessName": "Как называется бизнес? Я открою для него отдельное пространство, отдельно от ваших личных денег.",
+    "businessNameLabel": "Название бизнеса",
+    "defaultBusinessName": "Мой бизнес",
+    "askIntents": "Чем, по-вашему, Securo может вам помочь?",
+    "askIntentsCouple": "Чем Securo может помочь вам обоим?",
+    "askIntentsBusiness": "Чем Securo может помочь бизнесу?",
+    "pickUpTo": "Выберите до {{count}}",
+    "intents": {
+      "debt": "Выбраться из долгов и процентов по карте",
+      "spending": "Понять, куда уходят мои деньги",
+      "reserve": "Создать финансовую подушку",
+      "dream": "Накопить на мечту",
+      "investments": "Следить за инвестициями и приумножать их",
+      "household": "Вести семейный бюджет вместе",
+      "separate_money": "Разделить деньги бизнеса и личные",
+      "cash_flow": "Знать, сколько денег будет в ближайшие 30 дней",
+      "get_paid": "Выставлять счета и получать оплату вовремя",
+      "expenses": "Держать расходы бизнеса под контролем"
+    },
+    "questions": {
+      "weight": "Что давит сильнее всего?",
+      "cap": "Вы уже знаете, сколько хотите тратить в месяц?",
+      "months": "На сколько месяцев нужна подушка?",
+      "what": "На что копите?",
+      "when": "Когда хотите этого достичь?",
+      "where": "Где вы сейчас инвестируете?",
+      "split": "Как вы делите расходы?",
+      "own_account": "Есть ли у бизнеса свой банковский счёт?",
+      "receive": "Как вам обычно платят?",
+      "issue": "Вы выставляете счета?",
+      "people": "Сколько человек тратят деньги от имени бизнеса?"
+    },
+    "answers": {
+      "weight": {
+        "card": "Кредитная карта",
+        "overdraft": "Овердрафт",
+        "loan": "Кредит или рассрочка"
+      },
+      "cap": {
+        "yes": "Да, у меня есть сумма",
+        "not_yet": "Пока нет"
+      },
+      "months": {
+        "3": "3 месяца",
+        "6": "6 месяцев",
+        "12": "12 месяцев"
+      },
+      "what": {
+        "trip": "Путешествие",
+        "home": "Жильё",
+        "car": "Машина",
+        "other": "Другое"
+      },
+      "when": {
+        "6m": "Через 6 месяцев",
+        "1y": "Через год",
+        "2y": "Через 2 года или позже"
+      },
+      "where": {
+        "broker": "Брокер или банк",
+        "treasury": "Государственные облигации",
+        "bank": "Вклад или накопительный счёт в банке",
+        "crypto": "Крипта или за рубежом",
+        "none": "Пока не инвестирую"
+      },
+      "split": {
+        "half": "Пополам",
+        "income": "Пропорционально доходу",
+        "joint": "Общий котёл"
+      },
+      "own_account": {
+        "yes": "Да",
+        "not_yet": "Пока пользуюсь своим"
+      },
+      "receive": {
+        "transfer": "Перевод по СБП",
+        "slip": "Квитанция",
+        "card": "Карта",
+        "invoice": "Счета, которые я выставляю"
+      },
+      "issue": {
+        "here": "Да, хочу делать это здесь",
+        "elsewhere": "Да, в другом сервисе"
+      },
+      "people": {
+        "me": "Только я",
+        "few": "От 2 до 5",
+        "many": "Больше 5"
+      }
+    },
+    "freeTextLabel": "Расскажите своими словами",
+    "freeTextPlaceholder": "Или расскажите своими словами…",
+    "send": "Отправить",
+    "reading": "Читаю…",
+    "understood": "Понял: {{intents}}.",
+    "notUnderstood": "Не получилось это распознать. Выберите ближайший вариант выше.",
+    "numbers": {
+      "debt": "Давайте узнаем, во сколько вам на самом деле обходится карта. Откуда возьмём ваши цифры?",
+      "spending": "Добавьте свои цифры, и я покажу, куда ушли деньги.",
+      "reserve": "С вашими цифрами я рассчитаю, какой должна быть ваша подушка.",
+      "dream": "Добавьте свои цифры, и я скажу, сколько откладывать каждый месяц.",
+      "investments": "Подключите или импортируйте, и я соберу ваш портфель в одном месте.",
+      "household": "Добавьте свои цифры, и я помогу вам увидеть, кто за что заплатил.",
+      "separate_money": "Добавьте счета, и я помогу разделить бизнес и личное.",
+      "cash_flow": "Добавьте свои счета, и вы увидите ближайшие 30 дней за секунды.",
+      "get_paid": "Добавьте свои цифры, и я покажу, что поступит и что просрочено.",
+      "expenses": "Добавьте счета бизнеса, и я разложу расходы по полочкам.",
+      "default": "Последний шаг: откуда возьмём ваши цифры?"
+    },
+    "numbersChoice": {
+      "accounts": "Подключить банк",
+      "import": "Импортировать выписку",
+      "dashboard": "Позже"
+    },
+    "settingUp": "Настраиваю ваш Securo…",
+    "skip": "Пропустить",
+    "continue": "Продолжить",
+    "skipped": "Пропустить",
+    "skipAll": "Пропустить настройку",
+    "helloNamed": "Здравствуйте, {{name}}! Я Securo. Пара касаний, и я всё настрою под то, что вам нужно.",
+    "pickUpToOrWrite": "Выберите до {{count}} или напишите своими словами ниже",
+    "followUpPlaceholder": "Или ответьте своими словами…",
+    "thinking": "Думаю…",
+    "signOff": "Когда понадоблюсь, можете на меня рассчитывать. Я здесь, в чате. Буду помогать вам на всём пути к вашим финансовым целям.",
+    "typing": "Securo печатает",
+    "introWelcome": "Добро пожаловать",
+    "introWelcomeNamed": "Добро пожаловать, {{name}}",
+    "introTagline": "Ваши деньги, по вашим правилам.",
+    "introSkip": "Нажмите или коснитесь любой клавиши, чтобы продолжить",
+    "loadFailed": "Не удалось загрузить вопросы."
+  },
+  "gettingStarted": {
+    "doneTitle": "Всё настроено",
+    "doneDesc": "Главное на месте. Панель наполняется по мере роста ваших данных.",
+    "close": "Закрыть",
+    "hide": "Скрыть первые шаги",
+    "optional": "Необязательно",
+    "progress": "{{done}} из {{total}}",
+    "steps": {
+      "accounts": {
+        "title": "Добавьте свои счета",
+        "desc": "Текущий, сберегательный, карты: начните каждый с его баланса."
+      },
+      "transactions": {
+        "title": "Перенесите операции",
+        "desc": "Импортируйте выписку из банка или добавьте их вручную."
+      },
+      "bank": {
+        "title": "Подключите банк",
+        "desc": "Синхронизируйте счета автоматически."
+      },
+      "budget": {
+        "title": "Задайте бюджет",
+        "desc": "Выберите, сколько тратить по каждой категории в месяц."
+      },
+      "goal": {
+        "title": "Создайте цель",
+        "desc": "Копите на поездку, резерв или что-то ещё."
+      },
+      "share": {
+        "title": "Пригласите кого-нибудь",
+        "desc": "Поделитесь этим пространством с партнёром или членом семьи."
+      },
+      "sharePartner": {
+        "title": "Пригласите партнёра",
+        "desc": "Вы оба будете видеть одни и те же цифры, каждый со своим входом."
+      },
+      "shareTeam": {
+        "title": "Пригласите команду",
+        "desc": "Все, кто тратит от имени компании, каждый со своим входом."
+      }
+    },
+    "finding": {
+      "topCategory": "На {{category}} в этом месяце ушло {{amount}}.",
+      "topCategoryVs": "На {{category}} в этом месяце ушло {{amount}}, в {{ratio}} раза больше, чем на {{next}}.",
+      "reserve": "В среднем вы тратите {{average}} в месяц. Подушка на {{months}} мес. составляет {{target}}; ваш баланс покрывает {{covered}}% от неё.",
+      "subscriptions": "Найдено регулярных списаний: {{count}}, всего {{amount}} в месяц.",
+      "topCategoryPast": "{{category}}: {{amount}} за {{month}}.",
+      "topCategoryPastVs": "{{category}}: {{amount}} за {{month}}, в {{ratio}} раза больше, чем {{next}}."
+    },
+    "welcomeNamed": "Добро пожаловать, {{name}}! Давайте настроим ваш Securo",
+    "welcome": "Добро пожаловать! Давайте настроим ваш Securo",
+    "startHere": "Начните с выделенного шага. Каждый отмечается сам, а этот список останется здесь, пока вы не закончите.",
+    "nextStep": "Следующий шаг",
+    "start": "Начать",
+    "askAssistant": "Спросить ассистента",
+    "askAssistantHint": "Не знаете, с чего начать? Ассистент проведёт вас через любой шаг."
   },
   "agents": {
     "templates": {
@@ -3093,15 +3561,25 @@
       "chat": "Чат"
     },
     "globalChat": {
-      "title": "Чат",
-      "openHint": "Открыть чат",
+      "title": "Агент",
+      "openHint": "Открыть агента",
       "history": "Недавние разговоры",
       "selectAgent": "Выберите агента",
       "openSettings": "Настройки агента",
       "empty": "Выберите агента и начните разговор по вашим финансовым данным.",
       "openAgents": "Перейти к агентам",
       "noConversations": "Разговоров пока нет.",
-      "backToChat": "Вернуться к чату"
+      "backToChat": "Вернуться к чату",
+      "knowledge": "База знаний",
+      "managedUnavailable": "Ассистент сейчас недоступен. Попробуйте ещё раз чуть позже.",
+      "notAvailable": "Здесь это недоступно.",
+      "toolLimit": "Ассистент остановился после слишком большого числа шагов. Попробуйте спросить по частям.",
+      "float": "Открыть в плавающем окне",
+      "dock": "Закрепить сбоку",
+      "move": "Переместить окно",
+      "unknownError": "При ответе что-то пошло не так. Попробуйте ещё раз.",
+      "resize": "Потяните, чтобы изменить размер. Двойной щелчок возвращает исходный размер.",
+      "moveHint": "Потяните, чтобы переместить. Стрелки двигают окно; Shift со стрелками меняет размер."
     },
     "form": {
       "createTitle": "Новый агент",
@@ -3124,14 +3602,14 @@
       "saveFailed": "Сохранение не удалось",
       "created": "Агент создан",
       "updated": "Агент обновлён",
-      "connection": "Подключение",
-      "connectionRequired": "Выберите подключение — агентам нужно общение с LLM.",
-      "connectionPlaceholder": "Выберите подключение",
-      "needConnectionTitle": "Сначала добавьте подключение LLM",
-      "needConnectionHint": "Агенту нужно подключение (OpenAI, Anthropic, Ollama, …), чтобы общаться с моделью. Настройте его, а затем вернитесь сюда.",
-      "goToConnections": "Перейти к подключениям",
+      "connection": "ИИ-провайдер",
+      "connectionRequired": "Выберите ИИ-провайдера: агентам он нужен, чтобы общаться с моделью.",
+      "connectionPlaceholder": "Выберите ИИ-провайдера",
+      "needConnectionTitle": "Сначала добавьте ИИ-провайдера",
+      "needConnectionHint": "Агенту нужен ИИ-провайдер (OpenAI, Anthropic, Ollama, …), чтобы общаться с моделью. Настройте его и вернитесь сюда.",
+      "goToConnections": "Перейти к ИИ-провайдерам",
       "manageConnections": "управлять",
-      "willUseConnectionDefault": "Будет использовать настройки подключения по умолчанию: {{model}}",
+      "willUseConnectionDefault": "Будет использована модель провайдера по умолчанию: {{model}}",
       "autoContext": "Автоматически добавлять контекст аккаунта",
       "autoContextHint": "Перед началом каждого разговора добавляется небольшая подсказка с вашим именем, валютой, сегодняшней датой и списком счетов. Избавляет агента от необходимости спрашивать. Отключите для агентов, основанных только на базе знаний.",
       "isDefault": "Агент по умолчанию",
@@ -3146,7 +3624,8 @@
       "tabs": {
         "chat": "Чат",
         "knowledge": "Знания",
-        "tools": "Инструменты"
+        "tools": "Инструменты",
+        "routines": "Рутины"
       },
       "conversations": "Разговоры",
       "newConversation": "Новый разговор",
@@ -3178,10 +3657,42 @@
       "proposeBadge": "предложить",
       "enabledCount": "Включено {{enabled}} из {{total}}",
       "enableAll": "Включить все",
-      "loading": "Загрузка инструментов…"
+      "loading": "Загрузка инструментов…",
+      "unreachable": "Эти серверы не ответили, поэтому их инструментов ниже нет: {{servers}}"
     },
     "chat": {
-      "placeholder": "Поговорить с {{name}}..."
+      "placeholder": "Поговорить с {{name}}...",
+      "thinking": "Думаю…",
+      "activity": {
+        "accounts": "Проверяю ваши счета…",
+        "transactions": "Просматриваю ваши транзакции…",
+        "budgets": "Проверяю ваши бюджеты…",
+        "categories": "Проверяю ваши категории…",
+        "goals": "Проверяю ваши цели…",
+        "payees": "Проверяю ваших получателей…",
+        "rules": "Проверяю ваши правила…",
+        "recurring": "Проверяю ваши регулярные транзакции…",
+        "assets": "Проверяю ваши активы…",
+        "groups": "Проверяю общие расходы…",
+        "reports": "Считаю…",
+        "transfers": "Ищу переводы…",
+        "search": "Ищу…",
+        "knowledge": "Ищу в базе знаний…",
+        "proposal": "Готовлю предложение…",
+        "other": "Использую инструмент…"
+      },
+      "toolCalls": "Вызовы инструментов ({{n}})",
+      "toolArguments": "Аргументы",
+      "toolResult": "Результат",
+      "toolEmpty": "(пусто)",
+      "toolResultCount": "Результаты: {{n}}",
+      "send": "Отправить",
+      "stop": "Остановить",
+      "stopped": "Остановлено.",
+      "interrupted": "Ответ прервался при перезапуске сервера. Спросите ещё раз, чтобы продолжить.",
+      "stillAnswering": "Агент ещё отвечает в этом разговоре. Подождите или сначала остановите ответ.",
+      "connectionLost": "Соединение с ответом потеряно. Он продолжается: откройте чат снова, чтобы следить за ним.",
+      "stopFailed": "Не удалось остановить ответ. Попробуйте ещё раз."
     },
     "chart": {
       "noData": "Нет данных для диаграммы"
@@ -3209,7 +3720,11 @@
         "update_budget": "Обновить бюджет",
         "delete_budget": "Удалить бюджет",
         "update_transaction_notes": "Изменить примечания к транзакции",
-        "create_category_group": "Создать группу категорий"
+        "create_category_group": "Создать группу категорий",
+        "create_routine": "Новая рутина",
+        "update_routine": "Изменить рутину",
+        "delete_routine": "Удалить рутину",
+        "run_routine": "Запустить рутину сейчас"
       },
       "summary": {
         "categorize": "{{count}} транзакций → {{category}}",
@@ -3235,7 +3750,17 @@
         "manualAccountMoney": "{{label}}: {{amount}}",
         "manualAccountDate": "{{label}}: {{date}}",
         "manualAccountChange": "{{field}}: {{before}} → {{after}}",
-        "manualAccountNoChanges": "Нет изменений"
+        "manualAccountNoChanges": "Нет изменений",
+        "createRoutine": "Рутина «{{name}}»: {{when}}. {{instructions}}",
+        "updateRoutine": "Рутина «{{name}}»: {{changes}}",
+        "deleteRoutine": "Удалить рутину «{{name}}» и её отчёты",
+        "runRoutine": "Запустить «{{name}}» сейчас; отчёт придёт уведомлением"
+      },
+      "routineChange": {
+        "pause": "приостановить",
+        "resume": "снова включить",
+        "name": "переименовать в «{{name}}»",
+        "instructions": "новые инструкции: {{instructions}}"
       }
     },
     "conversation": {
@@ -3271,12 +3796,12 @@
       }
     },
     "connections": {
-      "title": "LLM-подключения",
-      "subtitle": "Добавьте провайдеров LLM, которых хотите использовать — локальный Ollama, OpenAI, Anthropic или любой совместимый с OpenAI. Выбирайте по одному на агента.",
-      "manage": "Управление подключениями",
-      "add": "Добавить подключение",
-      "createTitle": "Новое подключение",
-      "editTitle": "Редактировать подключение",
+      "title": "ИИ-провайдеры",
+      "subtitle": "ИИ-сервисы, которыми может пользоваться Securo: локальная Ollama, OpenAI, Anthropic или любой сервер, совместимый с OpenAI. Добавьте каждый один раз; агенты, чтение документов и голосовой ввод выбирают в нём свою модель.",
+      "manage": "Управление ИИ-провайдерами",
+      "add": "Добавить провайдера",
+      "createTitle": "Новый ИИ-провайдер",
+      "editTitle": "Изменить ИИ-провайдера",
       "name": "Имя",
       "namePlaceholder": "Мой Ollama (локальный)",
       "kind": "Тип провайдера",
@@ -3300,17 +3825,272 @@
       "save": "Сохранить",
       "saving": "Сохранение…",
       "create": "Создать",
-      "created": "Подключение создано",
-      "updated": "Подключение обновлено",
-      "deleted": "Подключение удалено",
+      "created": "Провайдер добавлен",
+      "updated": "Провайдер обновлён",
+      "deleted": "Провайдер удалён",
       "saveFailed": "Сохранение не удалось",
       "nameRequired": "Имя обязательно",
-      "deleteConfirm": "Удалить подключение «{{name}}»? Агенты, использующие его, перейдут на настройки экземпляра по умолчанию.",
+      "deleteConfirm": "Удалить провайдера «{{name}}»? Агенты, которые его используют, перейдут на значение экземпляра по умолчанию.",
       "optional": "опционально",
       "empty": {
-        "title": "Подключений пока нет",
-        "subtitle": "Добавьте подключение, чтобы направить Securo на ваш локальный Ollama, OpenAI, Anthropic или любой совместимый с OpenAI эндпоинт."
+        "title": "ИИ-провайдеров пока нет",
+        "subtitle": "Добавьте провайдера, чтобы подключить Securo к локальной Ollama, OpenAI, Anthropic или любому серверу, совместимому с OpenAI."
+      },
+      "capabilities": {
+        "chat": "Чат",
+        "documents": "Документы",
+        "voice": "Голос",
+        "inUse": "Используется в этом рабочем пространстве",
+        "agentsUsing": "Агентов с этим провайдером: {{count}}"
       }
+    },
+    "voice": {
+      "start": "Надиктовать сообщение",
+      "stop": "Остановить и расшифровать",
+      "cancel": "Удалить запись",
+      "listening": "Слушаю…",
+      "transcribing": "Расшифровка…",
+      "errors": {
+        "denied": "Доступ к микрофону заблокирован. Разрешите его в настройках сайта в браузере.",
+        "noDevice": "Микрофон не найден.",
+        "unsupported": "Этот браузер не умеет записывать звук.",
+        "empty": "Речь не распознана. Попробуйте ещё раз.",
+        "failed": "Не удалось расшифровать запись. Попробуйте ещё раз.",
+        "tooLong": "Запись слишком длинная. Уложитесь в две минуты.",
+        "format": "Этот аудиоформат не поддерживается.",
+        "service": "Сервис расшифровки сейчас недоступен.",
+        "off": "Голосовой ввод не включён в этом рабочем пространстве."
+      },
+      "settings": {
+        "title": "Голосовой ввод",
+        "description": "Говорите с ассистентом вместо набора текста. Один из ваших ИИ-провайдеров превращает запись в текст, который попадает в поле сообщения, чтобы вы проверили его перед отправкой.",
+        "connection": "ИИ-провайдер",
+        "off": "Выключено",
+        "model": "Модель расшифровки",
+        "modelHint": "whisper-1 в OpenAI. На своём сервере это имя модели, например Systran/faster-whisper-small.",
+        "noConnections": "Для голосового ввода нужен провайдер OpenAI или совместимый с OpenAI. Добавьте его в разделе «Агенты → ИИ-провайдеры».",
+        "manageConnections": "Управление ИИ-провайдерами",
+        "current": "Расшифровка через {{connection}} · {{model}}",
+        "privacy": "Securo никогда не хранит записи. Они уходят на сервер этого провайдера, который хранит их или нет по своей политике; с сервером в вашей сети они её не покидают.",
+        "saved": "Настройки голосового ввода сохранены",
+        "saveError": "Не удалось сохранить настройки",
+        "cannotTranscribe": "Этот провайдер не расшифровывает аудио. Выберите OpenAI или совместимый с OpenAI.",
+        "loadError": "Не удалось прочитать настройки голосового ввода.",
+        "providersLoadError": "Не удалось прочитать ваших ИИ-провайдеров."
+      },
+      "providers": {
+        "use": "Использовать для голосового ввода",
+        "stop": "Отключить голосовой ввод",
+        "turnedOn": "{{name}} теперь расшифровывает голосовой ввод в этом рабочем пространстве",
+        "turnedOff": "Голосовой ввод выключен",
+        "dialogTitle": "Использовать {{name}} для голосового ввода",
+        "dialogDescription": "Какую модель расшифровки использовать? Модель провайдера по умолчанию предназначена для чата, поэтому укажите модель распознавания речи.",
+        "confirm": "Использовать для голосового ввода"
+      }
+    },
+    "attachments": {
+      "attach": "Прикрепить фото или PDF",
+      "list": "Прикреплённые файлы",
+      "remove": "Убрать {{name}}",
+      "errors": {
+        "type": "Можно прикреплять только фото (PNG, JPEG, WebP) и PDF.",
+        "count": "Прикрепляйте не больше 3 файлов за раз.",
+        "size": "Файлы слишком большие. Общий размер должен быть меньше 10 МБ.",
+        "encrypted": "Этот PDF защищён паролем.",
+        "unreadable": "Не удалось прочитать один из файлов.",
+        "vision": "Модель этого агента не читает изображения. Выберите в настройках агента модель, которая умеет, или прикрепите PDF с текстом."
+      },
+      "preview": "Просмотр {{name}}"
+    },
+    "working": {
+      "title": "Работает сейчас ({{count}})",
+      "buttonBusy": "Работает: {{count}}",
+      "writing": "Пишет ответ",
+      "thinking": "Думает",
+      "tool": "Использует {{tool}}",
+      "untitled": "Без названия",
+      "hint": "Продолжает при закрытом чате. Нажмите, чтобы открыть."
+    },
+    "unread": {
+      "title": "Новые ответы ({{count}})",
+      "count": "Непрочитанных ответов: {{count}}"
+    },
+    "mcpServers": {
+      "title": "MCP-серверы",
+      "subtitle": "Инструменты, которые ваши агенты могут использовать помимо инструментов Securo. Добавьте сервер вручную или установите плагин, который его приносит; затем выберите в каждом агенте, какие инструменты ему можно вызывать.",
+      "browsePlugins": "Обзор плагинов",
+      "add": "Добавить сервер",
+      "manage": "Управление MCP-серверами",
+      "builtinHint": "Ваши счета, транзакции, бюджеты и всё остальное в этом рабочем пространстве.",
+      "check": "Проверить",
+      "setUp": "Настроить",
+      "edit": "Изменить",
+      "remove": "Удалить",
+      "enabled": "Включить или выключить {{name}}",
+      "removed": "Сервер удалён",
+      "removeTitle": "Удалить {{name}}?",
+      "removeHint": "Агенты перестанут использовать его инструменты. Позже его можно добавить снова.",
+      "saveFailed": "Не удалось сохранить сервер",
+      "checkFailed": "Не удалось проверить сервер",
+      "saved": "Сохранено",
+      "noTools": "Ответил, но без инструментов.",
+      "source": {
+        "builtin": "Встроенный",
+        "instance": "Задан этим экземпляром",
+        "manual": "Добавлен вручную",
+        "plugin": "Из плагина"
+      },
+      "status": {
+        "off": "Выключен",
+        "needsSetup": "Нужна настройка",
+        "tools": "Инструментов: {{count}}",
+        "unchecked": "Ещё не проверен"
+      },
+      "editTitle": "Изменить MCP-сервер",
+      "addTitle": "Добавить MCP-сервер",
+      "addHint": "MCP-сервер, доступный по HTTP. Он получает то, что отправляют агенты, и только заголовок, заданный здесь.",
+      "fields": {
+        "label": "Название",
+        "url": "Адрес",
+        "header": "Заголовок",
+        "headerValue": "Значение заголовка"
+      },
+      "keepUrl": "Оставьте пустым, чтобы сохранить текущий адрес.",
+      "kept": "Заполнено, без изменений",
+      "headerHint": "Для ключа, который запрашивает сервер, например Authorization: Bearer <ключ>. Хранится в зашифрованном виде и больше не показывается.",
+      "save": "Сохранить",
+      "setUpTitle": "Настроить {{name}}",
+      "setUpHint": "То, что вы заполните, хранится в зашифрованном виде и отправляется только на {{host}}.",
+      "optional": "необязательно"
+    },
+    "routines": {
+      "title": "Рутины",
+      "subtitle": "Работа, которую этот агент делает сам по расписанию. Когда он находит что-то стоящее, вы получаете его отчёт в уведомлении.",
+      "add": "Новая рутина",
+      "empty": "Рутин пока нет. Создайте рутину или попросите агента в чате.",
+      "off": "Выключена",
+      "next": "следующая {{when}}",
+      "history": "История",
+      "runNow": "Запустить сейчас",
+      "edit": "Изменить",
+      "remove": "Удалить",
+      "removeTitle": "Удалить {{name}}?",
+      "removeHint": "Она перестанет запускаться. Её отчёты удалятся вместе с ней.",
+      "saveFailed": "Не удалось сохранить рутину",
+      "runFailed": "Не удалось запустить рутину",
+      "started": "Запущена: отчёт появится здесь, когда она закончит",
+      "saved": "Сохранено",
+      "neverRan": "Ещё не запускалась",
+      "openReport": "Открыть отчёт",
+      "report": "Отчёт",
+      "reportMissing": "Этот отчёт больше нельзя прочитать.",
+      "ask": "Спросить об этом",
+      "editTitle": "Изменить рутину",
+      "addTitle": "Новая рутина",
+      "formHint": "Опишите, что агент должен делать сам, как часто и когда стоит сообщать вам.",
+      "timezoneHint": "Время указано в часовом поясе рабочего пространства ({{tz}}).",
+      "save": "Сохранить",
+      "paused": {
+        "failing": "Приостановлена после нескольких сбоев",
+        "creator_left": "Приостановлена: создатель покинул рабочее пространство"
+      },
+      "status": {
+        "queued": "Ожидает",
+        "running": "Выполняется",
+        "reported": "Отчитался",
+        "silent": "Ничего нового",
+        "failed": "Сбой"
+      },
+      "schedule": {
+        "hourly": "Каждые {{count}} ч",
+        "daily": "Каждый день в {{time}}",
+        "weekly": "Каждую неделю ({{days}}) в {{time}}",
+        "monthly": "Каждый месяц {{day}}-го в {{time}}",
+        "once": "Один раз, {{when}}",
+        "weekdays": "Каждый будний день в {{time}}"
+      },
+      "frequency": {
+        "hourly": "Каждые несколько часов",
+        "daily": "Каждый день",
+        "weekly": "Каждую неделю",
+        "monthly": "Каждый месяц",
+        "once": "Один раз"
+      },
+      "fields": {
+        "name": "Название",
+        "instructions": "Инструкции",
+        "instructionsPlaceholder": "Например: Просмотри транзакции за неделю и найди в интернете более дешёвые альтернативы моим самым дорогим подпискам. Сообщи, только если найдёшь экономию хотя бы 500 ₽.",
+        "frequency": "Как часто",
+        "weekdays": "Дни недели",
+        "every": "Каждые (часов)",
+        "at": "Когда",
+        "day": "День",
+        "time": "Время",
+        "notify": "Отчёт"
+      },
+      "notify": {
+        "new": "Только когда есть что-то новое",
+        "always": "Каждый раз"
+      },
+      "loadFailed": "Не удалось загрузить рутины.",
+      "retry": "Повторить",
+      "reason": {
+        "creator_left": "Создатель покинул workspace",
+        "cannot_write": "Создатель больше не может изменять этот workspace",
+        "agent_gone": "Её агент удалён",
+        "timeout": "Заняло больше 10 минут",
+        "stopped": "Перестала отвечать",
+        "agent_error": "Агент не смог ответить"
+      }
+    },
+    "memory": {
+      "title": "Память",
+      "subtitle": "Что ваши агенты узнают в разговорах: общее для всех, если не оставлено только для этого. Сохраняется само; вы можете изменить или удалить что угодно.",
+      "on": "Вкл.",
+      "off": "Выкл.",
+      "toggle": "Запоминать между разговорами",
+      "offHint": "Память выключена: агент её не читает и ничего не сохраняет.",
+      "usage": "{{count}} из {{max}}",
+      "add": "Добавить",
+      "edit": "Изменить",
+      "editLabel": "Изменить запись",
+      "forget": "Забыть",
+      "saveFailed": "Не удалось сохранить",
+      "undo": "Отменить",
+      "undone": "Отменено",
+      "undoFailed": "Не удалось отменить",
+      "person": {
+        "title": "О вас",
+        "hint": "Это видите только вы, и это используется только в ваших разговорах.",
+        "empty": "Пока ничего. Расскажите агенту, как вам удобно, и он запомнит.",
+        "placeholder": "например: Зарплата приходит 5-го числа"
+      },
+      "receipt": {
+        "add": "Запомнил:",
+        "update": "Обновил:",
+        "remove": "Забыл:",
+        "everyone": "для всех",
+        "full": "Память заполнена, поэтому это не сохранено. Откройте вкладку «Знания», чтобы объединить или удалить записи."
+      },
+      "general": {
+        "title": "Что он знает",
+        "hint": "Используется в разговорах всех в этом workspace.",
+        "empty": "Пока ничего. Здесь общие сведения об этом workspace.",
+        "placeholder": "например: Категория «Дом» включает аренду и коммунальные платежи"
+      },
+      "allAgents": "Все агенты",
+      "thisAgent": "Этот агент",
+      "onlyThisAgent": "Только этот агент",
+      "moveToAll": "Открыть всем агентам",
+      "moveToThis": "Оставить только этому агенту",
+      "loadFailed": "Не удалось загрузить память",
+      "retry": "Повторить",
+      "changedSince": "Не отменено: вы изменили эту запись после этого.",
+      "usageOthers": "{{count}} из {{max}} · {{others}} у других агентов"
+    },
+    "navigate": {
+      "open": "Открыть",
+      "again": "Открыть снова"
     }
   },
   "reconciliation": {
@@ -3647,7 +4427,7 @@
       "notSplittable": "Эту операцию нельзя разделить по категориям.",
       "noAmount": "Операцию без суммы нельзя разделить.",
       "hasGroupSplit": "Уберите разделение между людьми, прежде чем делить по категориям.",
-      "hasMortgage": "Уберите разбивку ипотеки, прежде чем делить по категориям.",
+      "hasMortgage": "Уберите разбивку кредита, прежде чем делить по категориям.",
       "installments": "Серию платежей пока нельзя разделить по категориям.",
       "installmentScope": "Платёж в этой серии разделён по категориям; редактируйте его отдельно.",
       "categoryAndLines": "Выберите одну категорию или разделение по категориям, но не оба.",
@@ -3655,9 +4435,10 @@
       "amountNeedsLines": "Измените части вместе с суммой.",
       "undoFirstTransfer": "Отмените разделение, прежде чем связать её как перевод.",
       "undoFirstGroupSplit": "Отмените разделение, прежде чем делить между людьми.",
-      "undoFirstMortgage": "Отмените разделение, прежде чем добавить разбивку ипотеки.",
+      "undoFirstMortgage": "Отмените разделение, прежде чем добавить разбивку кредита.",
       "categoryInUse": "В этой категории есть части разделённых операций. Сначала измените эти разделения.",
-      "destinationInvalid": "Части разделённых операций нельзя перенести в игнорируемую или скрытую категорию."
+      "destinationInvalid": "Части разделённых операций нельзя перенести в игнорируемую или скрытую категорию.",
+      "mergeNeedsRate": "Эти бюджеты в разных валютах, и для их месяца нет курса, чтобы их объединить."
     }
   },
   "plugins": {
@@ -3686,6 +4467,7 @@
     "planIntro": "Вот что изменится в этом рабочем пространстве:",
     "planFailed": "Не удалось загрузить, что изменится.",
     "planChanged": "С момента предпросмотра что-то изменилось. Проверьте ещё раз.",
+    "runnerUnavailable": "Не удалось связаться с сервисом запуска плагинов. Убедитесь, что служба плагинов запущена, и попробуйте снова.",
     "privacy": "Этот плагин только добавляет данные в это рабочее пространство. Ничего никуда не отправляется.",
     "history": "Транзакции сохраняют свои текущие категории.",
     "confirm": {
@@ -3735,7 +4517,8 @@
       "type": {
         "data": "Данные",
         "interface": "Интерфейс",
-        "code": "Код"
+        "code": "Код",
+        "agents": "Агенты"
       },
       "status": {
         "installed": "Установленные",
@@ -3799,7 +4582,8 @@
       "price_providers": "Поставщики цен",
       "agent_tools": "Инструменты агента",
       "integrations": "Интеграции",
-      "themes": "Темы"
+      "themes": "Темы",
+      "mcp_servers": "MCP-серверы"
     },
     "detail": {
       "overview": "Обзор",
@@ -3875,7 +4659,19 @@
         "bills": "счета по картам",
         "holdings": "инвестиции",
         "trades": "покупки и продажи"
-      }
+      },
+      "mcpOnly": "Этот плагин не запускает код. Он добавляет MCP-серверы, которые могут вызывать ваши агенты: они получают то, что отправляет агент, и только на узлах ниже.",
+      "mcpServers": "MCP-серверы для агентов",
+      "mcpServersHint": "Агент использует их инструменты, только когда вы включите их на вкладке Tools.",
+      "introMcp": {
+        "install": "Этот плагин не добавляет данных и не запускает код. Проверьте, где находятся его MCP-серверы:",
+        "update": "Проверьте, где находятся MCP-серверы новой версии:",
+        "remove": "Его MCP-серверы пропадут у агентов этого рабочего пространства."
+      },
+      "removeMcp": "На вашем сервере ничего не запускается: агенты просто перестанут вызывать его серверы.",
+      "mcpServersRemoved": "MCP-серверы, которые уйдут",
+      "mcpServersRemovedHint": "Заполненные для них значения будут удалены.",
+      "introMcpGone": "Новая версия больше не приносит эти MCP-серверы:"
     },
     "connections": {
       "title": "Подключения",
@@ -3916,9 +4712,26 @@
       "removed": "{{name}}: удалено",
       "copyFailed": "Не удалось скопировать. Выделите адрес и скопируйте его вручную.",
       "editTitle": "Переподключить {{name}}",
-      "editHint": "Обновите то, что изменилось, например новый пароль или токен. После этого подключение снова синхронизируется.",
+      "editHint": "Обновите то, что изменилось, например новый пароль или токен. После этого подключение снова запустится.",
+      "edit": "Изменить",
+      "updateKeys": "Обновить ключи",
       "keepBlank": "Оставьте поле пустым, чтобы сохранить текущее значение.",
-      "updated": "{{name}} обновлено"
+      "updated": "{{name}} обновлено",
+      "routines": "Задачи",
+      "routineEvery": "каждые {{interval}}",
+      "routineLastRun": "запускалась {{when}}",
+      "routineNeverRan": "ещё не запускалась",
+      "runRoutine": "Запустить",
+      "runRoutineAria": "Запустить {{name}} сейчас",
+      "routineRan": "{{name}} выполнена",
+      "routineFailed": "Не выполнена.",
+      "fileAccepts": "{{types}}, до {{size}} КБ",
+      "fileAny": "Любой файл, до {{size}} КБ",
+      "currentFile": "текущий: {{name}}",
+      "fileSaved": "файл сохранён",
+      "fileWrongType": "{{name}} не является файлом {{types}}.",
+      "fileTooBig": "{{name}} больше {{size}} КБ.",
+      "fileReadFailed": "Не удалось прочитать {{name}}."
     },
     "oauth": {
       "title": "Завершение входа",
@@ -4087,10 +4900,432 @@
     "recurringRevenue": {
       "title": "Регулярная выручка",
       "hint": "Сколько приносят регулярные счета в месяц и что недавно потеряно."
+    },
+    "plugin": {
+      "period": {
+        "year_to_date": "С начала года",
+        "last_12_months": "Последние 12 месяцев"
+      }
     }
   },
   "offline": {
     "title": "Сервер недоступен",
     "description": "Вы не в сети или Securo перезапускается. Ваши данные в безопасности, ничего не изменено. Мы автоматически переподключимся, как только сервер ответит."
+  },
+  "goalChart": {
+    "region": "Прогресс цели «{{name}}»",
+    "title": "История и прогноз",
+    "historyFailed": "Не удалось загрузить историю. Прогноз использует текущую сумму цели.",
+    "retry": "Повторить",
+    "loading": "Загрузка истории…",
+    "hidden": "График скрыт в режиме конфиденциальности",
+    "chartLabel": "История и прогноз цели «{{name}}» в {{currency}}",
+    "target": "Цель",
+    "today": "Сегодня",
+    "deadline": "Срок",
+    "actual": "Историческая сумма",
+    "projected": "Прогноз",
+    "current": "Текущая сумма",
+    "notes": {
+      "missing": "За этот период не получено пригодных для использования исторических данных.",
+      "currency": "История недоступна в валюте этой цели. Прогноз использует текущую сумму цели; обменный курс не предполагается."
+    }
+  },
+  "documentAi": {
+    "reading": "Читаем документ…",
+    "readingHint": "{{model}} читает документ. Это может занять минуту.",
+    "failed": "Не удалось прочитать документ",
+    "retry": "Попробовать снова",
+    "acceptedFormats": "Поддерживаемые форматы: OFX, CSV, QIF, CAMT, а также PDF или фото выписки",
+    "statement": "Выписка",
+    "kindBank": "Банковская выписка",
+    "kindCreditCard": "Счёт по кредитной карте",
+    "period": "С {{start}} по {{end}}",
+    "readFromText": "Прочитано из текста PDF моделью {{model}}",
+    "readFromImages": "Прочитано из изображений моделью {{model}}",
+    "balanceOk": "Строки сходятся: от {{opening}} до {{closing}}, как указано в выписке.",
+    "balanceMismatch": "Сумма строк даёт {{computed}}, но в выписке указано {{closing}} (разница {{difference}}). Перед импортом проверьте, нет ли пропущенных или повторяющихся строк.",
+    "droppedLines_one": "{{count}} строку не удалось прочитать, она пропущена.",
+    "droppedLines_few": "{{count}} строки не удалось прочитать, они пропущены.",
+    "droppedLines_many": "{{count}} строк не удалось прочитать, они пропущены.",
+    "droppedLines_other": "{{count}} строки не удалось прочитать, они пропущены.",
+    "truncated": "Прочитаны только первые страницы; всего в документе страниц: {{count}}.",
+    "suggestedAccount": "Счёт выбран по последней выписке с таким же макетом.",
+    "textOnlyModel": "{{model}} читает только текст: PDF с текстом подойдут, но для фото и сканов нужна модель, которая читает изображения.",
+    "errors": {
+      "not_configured": "Чтение документов не настроено в этом рабочем пространстве. Выберите ИИ-провайдера в настройках рабочего пространства или в разделе «Агенты → ИИ-провайдеры».",
+      "vision_required": "Этот документ является фото или сканом, а модель не читает изображения. Выберите подходящую (qwen2.5vl, llama3.2-vision, gpt-4o-mini, Claude) в настройках рабочего пространства.",
+      "unsupported_file": "Можно прочитать только файлы PDF, PNG, JPEG и WebP.",
+      "file_too_large": "Файл слишком большой.",
+      "encrypted_pdf": "PDF защищён паролем. Сохраните копию без пароля и попробуйте снова.",
+      "unreadable_file": "Не удалось открыть файл. Возможно, он повреждён.",
+      "empty_document": "Документ пуст.",
+      "provider_error": "Не удалось связаться с моделью, или она вернула ошибку.",
+      "provider_auth": "Провайдер модели отклонил API-ключ.",
+      "invalid_response": "Не удалось разобрать ответ модели. Обычно помогает повторная попытка или более крупная модель.",
+      "timeout": "Чтение заняло слишком много времени и было остановлено.",
+      "already_confirmed": "Этот документ уже использован.",
+      "attachment_refused": "Не удалось прикрепить файл к транзакции.",
+      "internal_error": "При чтении документа что-то пошло не так.",
+      "generic": "Не удалось прочитать документ.",
+      "queue_unavailable": "Очередь обработки недоступна. Повторите попытку чуть позже."
+    },
+    "receipt": {
+      "action": "Прочитать чек",
+      "title": "Прочитать чек",
+      "description": "Фото или PDF чека. Прикрепите его к транзакции, которую он подтверждает, или создайте по нему новую.",
+      "chooseFile": "Выбрать файл",
+      "takePhoto": "Сделать фото",
+      "another": "Выбрать другой файл",
+      "matchesTitle": "Транзакции, к которым может относиться этот чек",
+      "hasAttachments_one": "{{count}} вложение",
+      "hasAttachments_few": "{{count}} вложения",
+      "hasAttachments_many": "{{count}} вложений",
+      "hasAttachments_other": "{{count}} вложения",
+      "attach": "Прикрепить",
+      "orCreate": "Или создайте новую транзакцию",
+      "noMatches": "Пока ни одна транзакция не подходит к этому чеку. Создайте её:",
+      "create": "Создать транзакцию",
+      "attached": "Чек прикреплён",
+      "created": "Транзакция создана, чек прикреплён",
+      "createdWithoutFile": "Транзакция создана, но файл не удалось прикрепить. Откройте транзакцию, чтобы прикрепить его."
+    },
+    "settings": {
+      "title": "Чтение документов",
+      "description": "ИИ-провайдер, который читает выписки, чеки и вложения в этом рабочем пространстве, выбранный из ваших провайдеров в разделе «Агенты».",
+      "current": "Чтение через {{connection}} · {{model}}",
+      "vision_yes": "Читает изображения: фото и сканы PDF подойдут.",
+      "vision_no": "Читает только текст: для фото и сканов PDF нужна модель, которая читает изображения.",
+      "vision_unknown": "Неизвестно, читает ли эта модель изображения. Securo попробует и сообщит, если нет.",
+      "visionSource_setting": "задано вручную",
+      "visionSource_provider": "по данным провайдера",
+      "visionSource_catalog": "определено по названию модели",
+      "model": "Модель",
+      "readsImages": "Читает изображения",
+      "visionAuto": "Определять автоматически",
+      "visionYes": "Да",
+      "visionNo": "Нет, только текст",
+      "visionHint": "Для определения запрашивается Ollama или распознаётся название модели. Задайте вручную, если модель определена неверно.",
+      "privacy": "Документы отправляются этому провайдеру. С Ollama на вашем сервере они его не покидают.",
+      "reset": "Использовать значения сервера",
+      "saved": "Настройки чтения документов сохранены",
+      "saveError": "Не удалось сохранить настройки",
+      "resetDone": "Восстановлены значения по умолчанию для сервера",
+      "connection": "ИИ-провайдер",
+      "off": "Выкл.",
+      "modelPlaceholder": "Модель провайдера по умолчанию ({{model}})",
+      "manageConnections": "Управление ИИ-провайдерами",
+      "noConnections": "У вас пока нет ИИ-провайдера. Добавьте его в разделе «Агенты», чтобы читать документы."
+    },
+    "fill": {
+      "read": "Заполнить из этого файла",
+      "reading": "Читаем файл, чтобы заполнить транзакцию…",
+      "filled": "Заполнено из файла: {{fields}}",
+      "nothingNew": "В файле не нашлось ничего нового для заполнения."
+    },
+    "agents": {
+      "use": "Использовать для чтения документов",
+      "inUse": "Читает документы",
+      "stop": "Перестать читать документы",
+      "turnedOn": "{{name}} теперь читает документы этого рабочего пространства",
+      "turnedOff": "Чтение документов выключено"
+    },
+    "unreadPages": "Непрочитанные страницы (сканы, а модель не читает изображения): {{pages}}. Их строк нет в этой проверке."
+  },
+  "reimbursements": {
+    "title": "Возмещения и возвраты",
+    "manage": "Управлять",
+    "addReimbursements": "Добавить возмещения…",
+    "linkAsReimbursement": "Связать как возмещение для…",
+    "linkAsTitle": "Связать как возмещение",
+    "counterpartsDescription": "Свяжите платежи, которыми вам вернули эту сумму, или возврат. В отчётах и бюджетах учитывается только чистая сумма.",
+    "anchorsDescription": "Выберите, что возмещает эта операция. В отчётах и бюджетах учитывается только чистая сумма.",
+    "linked": "Связано",
+    "paysBack": "Возмещает",
+    "noLinks": "Пока ничего не связано",
+    "available": "Доступно {{amount}}",
+    "amountFor": "Сумма для {{description}}",
+    "remove": "Удалить {{description}}",
+    "netPreview": "Учитываемая чистая сумма: {{amount}}",
+    "link": "Связать",
+    "searchPlaceholder": "Искать во всех операциях…",
+    "results": "Результаты",
+    "suggestions": "Предложения",
+    "noCandidates": "Подходящих операций нет",
+    "overAllocated": "Банк уменьшил эту сумму после связывания; отчёты пропорционально уменьшают её связи.",
+    "saved": "Возмещения сохранены",
+    "badge": "Возмещение",
+    "badgeTooltip": "Полностью связано с тем, что возмещает",
+    "rowNet": "Чистая {{amount}}",
+    "rowLeft": "Не связано {{amount}}",
+    "sectionEmpty": "Свяжите платежи, которыми вам вернули эту сумму, или возврат, чтобы учитывалась только чистая сумма.",
+    "sectionLinked": "Связано с возмещениями",
+    "sectionNet": "Учитывается в отчётах как {{amount}}",
+    "sectionLeft": "Ещё не связано {{amount}}",
+    "errors": {
+      "transfer": "Перевод нельзя связать как возмещение.",
+      "excluded": "Операцию, исключённую из отчётов, нельзя связать как возмещение.",
+      "notLinkable": "Эту операцию нельзя связать как возмещение.",
+      "noAmount": "Операцию без суммы нельзя связать как возмещение.",
+      "category": "Операцию в игнорируемой категории или категории переводов нельзя связать как возмещение.",
+      "groupSplit": "Операцию, разделённую между людьми, нельзя связать как возмещение.",
+      "chain": "У возмещения не может быть собственных возмещений.",
+      "direction": "Возмещение должно идти в противоположном направлении.",
+      "beyondAmount": "Возмещение нельзя связать на сумму больше его собственной.",
+      "shrink": "Сумма не может быть меньше уже связанной из неё.",
+      "unlinkFirstDirection": "Отвяжите возмещения, прежде чем менять направление.",
+      "unlinkFirstGroupSplit": "Отвяжите возмещения, прежде чем делить между людьми."
+    }
+  },
+  "notifications": {
+    "title": "Уведомления",
+    "unread": "Не прочитано",
+    "unreadLabel": "Уведомления, непрочитанных: {{number}}",
+    "markAllRead": "Отметить все как прочитанные",
+    "empty": "Ничего не требует вашего внимания.",
+    "loadError": "Не удалось загрузить уведомления.",
+    "connection": {
+      "title": "Синхронизация остановилась: {{name}}",
+      "rateLimited": "Банк постоянно достигает дневного лимита."
+    },
+    "recurring": {
+      "title": "Не создано: {{name}}",
+      "detail": "Срок был {{date}}. Проверьте счёт и настройки."
+    },
+    "budget": {
+      "close": "{{name}}: использовано {{percent}}% бюджета",
+      "reached": "{{name}}: бюджет исчерпан",
+      "detail": "{{actual}} из {{budget}}"
+    },
+    "backup": {
+      "title": "Не удалось создать резервную копию по расписанию",
+      "detail": "Последняя попытка: {{date}}. Securo попробует снова."
+    },
+    "seeAll": "Показать все уведомления",
+    "markRead": "Отметить как прочитанное",
+    "loadMore": "Загрузить ещё",
+    "filter": {
+      "all": "Все",
+      "unread": "Непрочитанные"
+    },
+    "emptyFilter": {
+      "all": "Уведомлений пока нет.",
+      "unread": "Читать больше нечего."
+    },
+    "flag": {
+      "title": "Просроченные напоминания: {{number}}",
+      "detail": "Отмеченные операции с прошедшей датой напоминания."
+    },
+    "match": {
+      "title": "Сопоставления на проверку: {{number}}",
+      "detail": "Securo нашёл возможные сопоставления и ждёт вашего ответа."
+    },
+    "invoice": {
+      "title": "{{name}}: счёт просрочен",
+      "detail": "{{amount}}, срок был {{date}}."
+    },
+    "preferences": {
+      "title": "Настройки",
+      "hint": "Выберите, о чём вы хотите узнавать в этом пространстве. У других участников свои настройки.",
+      "saveError": "Не удалось сохранить выбор.",
+      "loadError": "Не удалось загрузить настройки."
+    },
+    "kind": {
+      "connection_error": {
+        "label": "Подключения",
+        "hint": "Банк или плагин перестал синхронизироваться."
+      },
+      "budget_threshold": {
+        "label": "Бюджеты",
+        "hint": "Бюджет достиг 80% или 100%."
+      },
+      "recurring_failed": {
+        "label": "Регулярные",
+        "hint": "Регулярная операция не создана."
+      },
+      "flag_overdue": {
+        "label": "Напоминания",
+        "hint": "Прошла дата напоминания у отмеченной операции."
+      },
+      "reconciliation_pending": {
+        "label": "Сопоставления на проверку",
+        "hint": "Securo нашёл возможные сопоставления и ждёт вашего ответа."
+      },
+      "invoice_overdue": {
+        "label": "Счета клиентам",
+        "hint": "Счёт клиенту просрочен."
+      },
+      "group_expense": {
+        "label": "Общие расходы",
+        "hint": "Кто-то добавляет или меняет расход, разделённый с вами в группе."
+      },
+      "group_settlement": {
+        "label": "Платежи в группах",
+        "hint": "Кто-то записывает в группе платёж вам или от вас."
+      },
+      "backup_failed": {
+        "label": "Резервные копии",
+        "hint": "Не удалось создать резервную копию по расписанию."
+      },
+      "quota_excess": {
+        "label": "Лимиты аккаунта",
+        "hint": "Ваш аккаунт превышает один из лимитов."
+      },
+      "account_closing": {
+        "label": "Закрытие аккаунта",
+        "hint": "Назначен или изменён день закрытия вашего аккаунта."
+      },
+      "agent_routine": {
+        "label": "Рутины",
+        "hint": "Рутина агента о чём-то сообщила."
+      }
+    },
+    "group": {
+      "added": "{{actor}}: добавлено «{{name}}»",
+      "changed": "{{actor}}: изменено «{{name}}»",
+      "batch": "{{actor}}: добавлены общие расходы: {{number}}",
+      "share": "Ваша доля в «{{group}}»: {{amount}}",
+      "paid": "{{actor}}: записан платёж"
+    },
+    "routine": {
+      "detail": "Рутина: {{name}}"
+    }
+  },
+  "accessLog": {
+    "title": "Журнал доступа",
+    "description": "Каждое административное действие с вашей учётной записью и с участниками рабочих пространств, которыми вы владеете.",
+    "empty": "Административные действия не записаны.",
+    "actionUpdate": "Учётная запись изменена",
+    "actionDelete": "Учётная запись удалена",
+    "actionWorkspaceStatus": "Статус рабочего пространства изменён",
+    "targetWorkspace": "Рабочее пространство {{name}}",
+    "statusChange": "Статус {{from}} → {{to}}",
+    "actionOther": "Учётная запись изменена",
+    "by": "Кем: {{email}}",
+    "target": "Учётная запись {{email}}",
+    "ip": "IP {{ip}}",
+    "loadMore": "Загрузить ещё",
+    "loadError": "Не удалось загрузить журнал доступа.",
+    "emailChange": "Адрес {{from}} → {{to}}",
+    "emailPending": "ожидает подтверждения владельца аккаунта",
+    "otherChanges": "Также изменено: {{fields}}"
+  },
+  "emailChange": {
+    "title": "Смена адреса электронной почты",
+    "description": "Администратор запросил смену адреса вашего аккаунта на {{email}}. Пока вы не подтвердите, аккаунт сохраняет текущий адрес.",
+    "accept": "Принять новый адрес",
+    "decline": "Оставить текущий адрес",
+    "accepted": "Теперь ваш аккаунт использует {{email}}",
+    "declined": "Аккаунт сохраняет текущий адрес",
+    "unavailable": "Этот адрес больше недоступен",
+    "failed": "Не удалось сохранить ваше решение",
+    "replaced": "Администратор отправил новый запрос. Проверьте новый адрес перед принятием",
+    "withdrawn": "Запрос отозван. Ваша учётная запись сохраняет текущий адрес"
+  },
+  "quota": {
+    "aboveTitle": "Ваш аккаунт превышает лимиты",
+    "aboveTitleFrom": "Ваш аккаунт превышает лимиты. Это вступит в силу с {{date}}",
+    "syncPaused": "Синхронизация с банком приостановлена, пока вы не уложитесь в лимит.",
+    "hint": "За вас ничего не удаляется. Как только вы уложитесь в лимиты, всё работает как раньше.",
+    "counter": {
+      "max_bank_connections": "Банковские подключения: {{current}} из {{maximum}}, удалите {{excess}}",
+      "max_personal_workspaces": "Личные пространства: {{current}} из {{maximum}}, удалите {{excess}}",
+      "max_business_workspaces": "Бизнес-пространства: {{current}} из {{maximum}}, удалите {{excess}}",
+      "max_members_per_workspace": "Участники в пространстве: {{current}} из {{maximum}}, удалите {{excess}}"
+    },
+    "title": "Лимиты использования",
+    "menu": "Лимиты использования",
+    "description": "Что этот аккаунт может создать на этом экземпляре. Счётчики без лимита не показываются.",
+    "loadError": "Не удалось загрузить лимиты использования",
+    "usage": "{{current}} из {{maximum}}",
+    "membersHint": "В вашем самом заполненном рабочем пространстве, не считая вас",
+    "learnMore": "Подробнее",
+    "counters": {
+      "max_personal_workspaces": "Личные рабочие пространства",
+      "max_business_workspaces": "Бизнес-пространства",
+      "max_bank_connections": "Банковские подключения",
+      "max_members_per_workspace": "Участники в рабочем пространстве",
+      "max_assistant_messages_per_month": "Сообщения ассистенту в этом месяце"
+    },
+    "reached": {
+      "max_personal_workspaces_one": "Этот аккаунт достиг лимита личных рабочих пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_personal_workspaces_other": "Этот аккаунт достиг лимита личных рабочих пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_personal_workspaces_few": "Этот аккаунт достиг лимита личных рабочих пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_personal_workspaces_many": "Этот аккаунт достиг лимита личных рабочих пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_business_workspaces_one": "Этот аккаунт достиг лимита бизнес-пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_business_workspaces_other": "Этот аккаунт достиг лимита бизнес-пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_business_workspaces_few": "Этот аккаунт достиг лимита бизнес-пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_business_workspaces_many": "Этот аккаунт достиг лимита бизнес-пространств ({{maximum}}). Архивируйте рабочие пространства, чтобы освободить место, затем создайте новое.",
+      "max_bank_connections_one": "Этот аккаунт достиг лимита банковских подключений ({{maximum}}) в созданных им рабочих пространствах. Удалите подключения, чтобы освободить место, затем добавьте новое.",
+      "max_bank_connections_other": "Этот аккаунт достиг лимита банковских подключений ({{maximum}}) в созданных им рабочих пространствах. Удалите подключения, чтобы освободить место, затем добавьте новое.",
+      "max_bank_connections_few": "Этот аккаунт достиг лимита банковских подключений ({{maximum}}) в созданных им рабочих пространствах. Удалите подключения, чтобы освободить место, затем добавьте новое.",
+      "max_bank_connections_many": "Этот аккаунт достиг лимита банковских подключений ({{maximum}}) в созданных им рабочих пространствах. Удалите подключения, чтобы освободить место, затем добавьте новое.",
+      "max_members_per_workspace_one": "Это рабочее пространство достигло лимита участников ({{maximum}}). Удалите участников, чтобы освободить место, затем добавьте нового.",
+      "max_members_per_workspace_other": "Это рабочее пространство достигло лимита участников ({{maximum}}). Удалите участников, чтобы освободить место, затем добавьте нового.",
+      "max_members_per_workspace_few": "Это рабочее пространство достигло лимита участников ({{maximum}}). Удалите участников, чтобы освободить место, затем добавьте нового.",
+      "max_members_per_workspace_many": "Это рабочее пространство достигло лимита участников ({{maximum}}). Удалите участников, чтобы освободить место, затем добавьте нового.",
+      "max_assistant_messages_per_month_one": "Достигнут лимит в {{maximum}} сообщение ассистенту на этот месяц. Он начнётся заново в первый день следующего месяца.",
+      "max_assistant_messages_per_month_other": "Достигнут лимит в {{maximum}} сообщений ассистенту на этот месяц. Он начнётся заново в первый день следующего месяца.",
+      "max_assistant_messages_per_month_few": "Достигнут лимит в {{maximum}} сообщения ассистенту на этот месяц. Он начнётся заново в первый день следующего месяца.",
+      "max_assistant_messages_per_month_many": "Достигнут лимит в {{maximum}} сообщений ассистенту на этот месяц. Он начнётся заново в первый день следующего месяца."
+    },
+    "ownerReached": {
+      "max_bank_connections_one": "Владелец этого рабочего пространства достиг лимита банковских подключений ({{maximum}}). Любой, кто может редактировать это рабочее пространство, может удалять его подключения; новое поместится, когда у владельца освободится место.",
+      "max_bank_connections_other": "Владелец этого рабочего пространства достиг лимита банковских подключений ({{maximum}}). Любой, кто может редактировать это рабочее пространство, может удалять его подключения; новое поместится, когда у владельца освободится место.",
+      "max_bank_connections_few": "Владелец этого рабочего пространства достиг лимита банковских подключений ({{maximum}}). Любой, кто может редактировать это рабочее пространство, может удалять его подключения; новое поместится, когда у владельца освободится место.",
+      "max_bank_connections_many": "Владелец этого рабочего пространства достиг лимита банковских подключений ({{maximum}}). Любой, кто может редактировать это рабочее пространство, может удалять его подключения; новое поместится, когда у владельца освободится место.",
+      "max_members_per_workspace_one": "Это рабочее пространство достигло лимита участников своего владельца ({{maximum}}). Чтобы добавить нового, нужно удалить участников и освободить место.",
+      "max_members_per_workspace_other": "Это рабочее пространство достигло лимита участников своего владельца ({{maximum}}). Чтобы добавить нового, нужно удалить участников и освободить место.",
+      "max_members_per_workspace_few": "Это рабочее пространство достигло лимита участников своего владельца ({{maximum}}). Чтобы добавить нового, нужно удалить участников и освободить место.",
+      "max_members_per_workspace_many": "Это рабочее пространство достигло лимита участников своего владельца ({{maximum}}). Чтобы добавить нового, нужно удалить участников и освободить место."
+    },
+    "none": "{{label}}: лимит этой учётной записи на этом экземпляре равен 0, поэтому добавить ничего нельзя.",
+    "ownerNone": "{{label}}: у владельца этого рабочего пространства на этом экземпляре лимит 0, поэтому добавить ничего нельзя.",
+    "reachedGeneric": "Этот аккаунт достиг одного из своих лимитов использования."
+  },
+  "accountClosing": {
+    "title": "Ваш аккаунт будет закрыт {{date}}",
+    "detail": "До этого вы можете просматривать и экспортировать всё, но ничего нельзя изменить.",
+    "notice": "Ваш аккаунт будет закрыт {{date}}. До этого вы можете просматривать и экспортировать всё, но ничего нельзя изменить.",
+    "error": "Этот аккаунт закрывается: его можно просматривать и экспортировать, но не изменять."
+  },
+  "workspaceStatus": {
+    "notice": "Это рабочее пространство приостановлено. Всё можно читать и экспортировать, но ничего нельзя изменить.",
+    "error": "Это рабочее пространство приостановлено: его можно читать и экспортировать, но нельзя изменять.",
+    "title": "Рабочие пространства",
+    "description": "Приостановленное пространство можно читать и экспортировать, но нельзя изменять, а его банковские подключения перестают синхронизироваться.",
+    "search": "Поиск по названию или эл. почте владельца...",
+    "empty": "Рабочие пространства не найдены",
+    "active": "Активна",
+    "suspended": "Приостановлено",
+    "suspend": "Приостановить",
+    "reactivate": "Возобновить",
+    "suspendNamed": "Приостановить {{name}}",
+    "reactivateNamed": "Возобновить {{name}}",
+    "confirmTitle": "Приостановить {{name}}?",
+    "confirmDescription": "Участники смогут читать и экспортировать, но не смогут ничего изменить до возобновления. Запланированные задачи тоже остановятся.",
+    "reasonLabel": "Причина этого изменения",
+    "reasonPlaceholder": "Почему изменяется это рабочее пространство",
+    "reactivateTitle": "Возобновить {{name}}?",
+    "reactivateDescription": "Участники снова смогут вносить изменения, а запланированные задачи продолжатся с того места, где остановились.",
+    "range": "{{from}}–{{to}} из {{total}}",
+    "updated": "Рабочее пространство обновлено",
+    "managedBy": "управляет {{email}}"
+  },
+  "invitation": {
+    "title": "Приглашение в рабочее пространство",
+    "summary": "{{inviter}} приглашает вас в \"{{workspace}}\" с ролью {{role}}.",
+    "summaryNoInviter": "Вас пригласили в \"{{workspace}}\" с ролью {{role}}.",
+    "sentTo": "Отправлено на {{email}}. Действует до {{date}}.",
+    "accept": "Принять приглашение",
+    "joined": "Вы присоединились к {{workspace}}",
+    "signInToAccept": "Войти, чтобы принять",
+    "createAccountHint": "Ещё нет аккаунта для {{email}}? Выберите пароль, чтобы создать его и присоединиться.",
+    "createAccount": "Создать аккаунт и присоединиться",
+    "otherAccount": "Вы вошли как {{current}}, но это приглашение отправлено на {{email}}. Войдите с этим адресом, чтобы принять его.",
+    "switchAccount": "Войти с другим аккаунтом",
+    "gone": "Это приглашение больше не действует. Попросите отправителя прислать новое.",
+    "missing": "Ссылка неполная. Откройте ссылку из приглашения ещё раз.",
+    "accountExists": "Аккаунт с этим адресом уже существует. Войдите, чтобы принять приглашение."
   }
 }

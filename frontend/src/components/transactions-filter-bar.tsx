@@ -8,15 +8,18 @@ import {
   Calendar as CalendarIcon,
   Check,
   ChevronRight,
+  CircleDashed,
   Coins,
   CreditCard,
   EyeClosed,
   Flag,
+  Inbox,
   ListChecks,
   ListFilter,
   Search,
   Store,
   Tag,
+  Undo2,
   Users,
   Wallet,
   X,
@@ -44,6 +47,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FlagFilter } from '@/lib/transaction-flag'
+import type { ReimbursementFilter } from '@/types'
 import { localDateString } from '@/lib/date-utils'
 import { formatDateRange } from '@/lib/date-range-format'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
@@ -76,10 +80,19 @@ interface TransactionsFilterBarProps {
   onTypeChange: (value: string) => void
   filterStatus: string
   onStatusChange: (value: string) => void
+  /** Only the rows still waiting to be paid (issue #15). */
+  filterUnpaid: boolean
+  onUnpaidChange: (value: boolean) => void
   hideIgnored: boolean
   onHideIgnoredChange: (value: boolean) => void
   filterFlag: FlagFilter
   onFlagFilterChange: (value: FlagFilter) => void
+  onlyUnread: boolean
+  onOnlyUnreadChange: (value: boolean) => void
+  /** Offer the review-queue control at all; the calendar view passes false. */
+  showUnreadFilter?: boolean
+  filterReimbursement: ReimbursementFilter | ''
+  onReimbursementChange: (value: ReimbursementFilter | '') => void
   filterFrom: string
   filterTo: string
   onDateRangeChange: (from: string, to: string) => void
@@ -124,10 +137,17 @@ export function TransactionsFilterBar({
   onTypeChange,
   filterStatus,
   onStatusChange,
+  filterUnpaid,
+  onUnpaidChange,
   hideIgnored,
   onHideIgnoredChange,
   filterFlag,
   onFlagFilterChange,
+  onlyUnread,
+  onOnlyUnreadChange,
+  showUnreadFilter = true,
+  filterReimbursement,
+  onReimbursementChange,
   filterFrom,
   filterTo,
   onDateRangeChange,
@@ -251,8 +271,11 @@ export function TransactionsFilterBar({
     !!filterGroupId ||
     !!filterType ||
     !!filterStatus ||
+    filterUnpaid ||
     hideIgnored ||
     !!filterFlag ||
+    (showUnreadFilter && onlyUnread) ||
+    !!filterReimbursement ||
     !!filterFrom ||
     !!filterTo ||
     !!filterMinAmount ||
@@ -276,6 +299,17 @@ export function TransactionsFilterBar({
   ]
   const flagLabel = filterFlag
     ? flagOptions.find((opt) => opt.value === filterFlag)?.label ?? ''
+    : ''
+
+  const reimbursementOptions: { value: ReimbursementFilter | ''; label: string }[] = [
+    { value: '', label: t('transactions.all') },
+    { value: 'linked', label: t('transactions.reimbursementLinked') },
+    { value: 'anchor', label: t('transactions.reimbursementAnchor') },
+    { value: 'counterpart', label: t('transactions.reimbursementCounterpart') },
+    { value: 'unlinked', label: t('transactions.reimbursementUnlinked') },
+  ]
+  const reimbursementLabel = filterReimbursement
+    ? reimbursementOptions.find((opt) => opt.value === filterReimbursement)?.label ?? ''
     : ''
 
   const statusLabel =
@@ -502,6 +536,9 @@ export function TransactionsFilterBar({
                   status: statusLabel,
                   ignored: hideIgnored ? t('transactions.ignoredHide') : undefined,
                   flagged: flagLabel || undefined,
+                  unpaid: filterUnpaid ? t('transactions.onlyUnpaid') : undefined,
+                  unread: onlyUnread ? t('transactions.onlyUnreadShort') : undefined,
+                  reimbursement: reimbursementLabel || undefined,
                   date: dateLabel,
                   amount: amountLabel,
                 }}
@@ -518,9 +555,17 @@ export function TransactionsFilterBar({
                 onStatusChange={onStatusChange}
                 hideIgnored={hideIgnored}
                 onHideIgnoredChange={onHideIgnoredChange}
+                filterUnpaid={filterUnpaid}
+                onUnpaidChange={onUnpaidChange}
                 flagFilter={filterFlag}
                 flagOptions={flagOptions}
                 onFlagFilterChange={onFlagFilterChange}
+                onlyUnread={onlyUnread}
+                onOnlyUnreadChange={onOnlyUnreadChange}
+                showUnread={showUnreadFilter}
+                reimbursement={filterReimbursement}
+                reimbursementOptions={reimbursementOptions}
+                onReimbursementChange={onReimbursementChange as (value: string) => void}
                 onDateRangeChange={onDateRangeChange}
                 onAmountRangeChange={onAmountRangeChange}
                 onApplyAmountRange={applyAmountRange}
@@ -945,6 +990,20 @@ export function TransactionsFilterBar({
                   </DropdownMenuPortal>
                 </DropdownMenuSub>
 
+                {/* Rows still waiting to be paid (issue #15): a switch, like
+                    hiding ignored rows. */}
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    onUnpaidChange(!filterUnpaid)
+                  }}
+                  className="gap-2 text-[13px]"
+                >
+                  <CircleDashed size={14} className="text-muted-foreground" />
+                  <span className="flex-1">{t('transactions.onlyUnpaid')}</span>
+                  {filterUnpaid && <Check size={13} className="text-primary" />}
+                </DropdownMenuItem>
+
                 {/* Ignored rows: a visibility switch rather than a filter
                     value, so it reads as one line instead of a submenu. */}
                 <DropdownMenuItem
@@ -958,6 +1017,44 @@ export function TransactionsFilterBar({
                   <span className="flex-1">{t('transactions.hideIgnored')}</span>
                   {hideIgnored && <Check size={13} className="text-primary" />}
                 </DropdownMenuItem>
+
+                {/* Reimbursement links: either side, the original payment, or the payback */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="gap-2 text-[13px]">
+                    <Undo2 size={14} className="text-muted-foreground" />
+                    <span className="flex-1">{t('transactions.reimbursementFilter')}</span>
+                    {reimbursementLabel && (
+                      <span className="max-w-[90px] truncate text-[11px] text-muted-foreground">
+                        {reimbursementLabel}
+                      </span>
+                    )}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent
+                      sideOffset={8}
+                      className="w-[220px] p-1"
+                    >
+                      {reimbursementOptions.map((opt) => (
+                        <DropdownMenuItem
+                          key={opt.value || 'all'}
+                          onSelect={() => onReimbursementChange(opt.value)}
+                          className={cn(
+                            'gap-2 rounded-sm px-2 py-1.5 text-[13px]',
+                            filterReimbursement === opt.value && 'bg-primary/5',
+                          )}
+                        >
+                          <span className="size-2.5 shrink-0" />
+                          <span className="min-w-0 flex-1 truncate text-start">
+                            {opt.label}
+                          </span>
+                          {filterReimbursement === opt.value && (
+                            <Check size={13} className="text-primary" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
 
                 {/* Flagged rows, optionally by reminder date */}
                 <DropdownMenuSub>
@@ -996,6 +1093,23 @@ export function TransactionsFilterBar({
                     </DropdownMenuSubContent>
                   </DropdownMenuPortal>
                 </DropdownMenuSub>
+
+                {/* Review queue of issue #636: same shape as the ignored
+                    switch, a reading mode rather than a filter value. The
+                    calendar view does not apply it, so it does not offer it. */}
+                {showUnreadFilter && (
+                  <DropdownMenuItem
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      onOnlyUnreadChange(!onlyUnread)
+                    }}
+                    className="gap-2 text-[13px]"
+                  >
+                    <Inbox size={14} className="text-muted-foreground" />
+                    <span className="flex-1">{t('transactions.onlyUnread')}</span>
+                    {onlyUnread && <Check size={13} className="text-primary" />}
+                  </DropdownMenuItem>
+                )}
 
                 {/* Date range submenu with presets */}
                 <DropdownMenuSub>
@@ -1193,7 +1307,11 @@ export function TransactionsFilterBar({
           !!selectedPayee ||
           !!typeLabel ||
           !!statusLabel ||
+          filterUnpaid ||
+          hideIgnored ||
           !!flagLabel ||
+          (showUnreadFilter && onlyUnread) ||
+          !!reimbursementLabel ||
           !!dateLabel ||
           !!amountLabel) && (
           <div className="flex flex-wrap items-center gap-1 border-t border-border/60 px-2 py-1.5">
@@ -1279,6 +1397,14 @@ export function TransactionsFilterBar({
                 onRemove={() => onStatusChange('')}
               />
             )}
+            {filterUnpaid && (
+              <FilterChip
+                icon={<CircleDashed size={12} />}
+                label={t('transactions.onlyUnpaid')}
+                value={t('transactions.unpaid')}
+                onRemove={() => onUnpaidChange(false)}
+              />
+            )}
             {hideIgnored && (
               <FilterChip
                 icon={<EyeClosed size={12} />}
@@ -1293,6 +1419,22 @@ export function TransactionsFilterBar({
                 label={t('transactions.flagged')}
                 value={flagLabel}
                 onRemove={() => onFlagFilterChange('')}
+              />
+            )}
+            {showUnreadFilter && onlyUnread && (
+              <FilterChip
+                icon={<Inbox size={12} />}
+                label={t('transactions.unreadRows')}
+                value={t('transactions.onlyUnreadShort')}
+                onRemove={() => onOnlyUnreadChange(false)}
+              />
+            )}
+            {reimbursementLabel && (
+              <FilterChip
+                icon={<Undo2 size={12} />}
+                label={t('transactions.reimbursementFilter')}
+                value={reimbursementLabel}
+                onRemove={() => onReimbursementChange('')}
               />
             )}
             {dateLabel && (

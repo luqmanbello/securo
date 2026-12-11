@@ -1,5 +1,5 @@
 """Background Enable Banking syncs stay inside what banks serve without the user."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
@@ -139,6 +139,20 @@ PRESENCE_REFUSAL = httpx.Response(
 )
 TODAY = datetime.now(timezone.utc).date()
 OLDEST_SERVED = TODAY - timedelta(days=89)
+
+
+class _ClockOnToday(datetime):
+    """The provider's UTC clock held on TODAY, which is read once at import:
+    a run that crosses 00:00 UTC would otherwise end the windows a day later."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime.combine(TODAY, time(12), tzinfo=timezone.utc).astimezone(tz)
+
+
+@pytest.fixture(autouse=True)
+def _provider_clock_on_today(monkeypatch):
+    monkeypatch.setattr("app.providers.enable_banking.datetime", _ClockOnToday)
 
 
 async def _fetch_since(since: date, context=None, required=None, refuse_before=None):
@@ -345,6 +359,42 @@ async def test_cached_account_with_an_unavailable_balance_is_not_synced_as_zero(
     accounts = [{"uid": "acc-1"}]
     with _patch_client(provider, handler), pytest.raises(httpx.HTTPError):
         await provider.get_accounts(_credentials(cache))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", [httpx.Response(503), httpx.ReadTimeout("slow")])
+async def test_user_present_account_with_an_unavailable_balance_is_not_synced_as_zero(
+    eb_keys, failure,
+):
+    """With the user present /details is read fresh, but a balance that then
+    fails still skips the account for this run instead of reading as 0.00."""
+    provider = EnableBankingProvider()
+    accounts = [{"uid": "acc-1"}, {"uid": "acc-2"}]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/sessions/sess-1":
+            return httpx.Response(200, json={"accounts_data": accounts})
+        if path.endswith("/details"):
+            uid = path.split("/")[2]
+            return httpx.Response(200, json={**DETAILS, "uid": uid})
+        if path == "/accounts/acc-1/balances":
+            if isinstance(failure, Exception):
+                raise failure
+            return failure
+        return httpx.Response(200, json={"balances": [
+            {"balance_type": "CLBD", "balance_amount": {"amount": "5.00", "currency": "NOK"}},
+        ]})
+
+    with _patch_client(provider, handler), psu_present(USER):
+        result = await provider.get_accounts(_credentials())
+
+    assert [(a.external_id, a.balance) for a in result] == [("acc-2", Decimal("5.00"))]
+
+    # When it was the only account, the failure itself is what the sync sees.
+    accounts = [{"uid": "acc-1"}]
+    with _patch_client(provider, handler), psu_present(USER), pytest.raises(httpx.HTTPError):
+        await provider.get_accounts(_credentials())
 
 
 @pytest.mark.asyncio

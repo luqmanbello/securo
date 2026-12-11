@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { loadReportsRange, saveReportsRange, type ReportsRange } from '@/lib/remembered-range'
 import { useTranslation } from 'react-i18next'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useDateLocale, useDisplayLocale } from '@/hooks/use-display-locale'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -47,7 +48,7 @@ import { formatCompactCurrency, formatCurrency, ltrAmount } from '@/lib/format'
 import { cashFlowBar, cashFlowTopSeries } from '@/lib/cash-flow-bars'
 import { localDateString, todayInTimezone } from '@/lib/date-utils'
 import { monthLabel } from '@/lib/month-utils'
-import { explicitWindow, periodWindow, windowMonths, type PeriodPreset } from '@/lib/report-period'
+import { clampPeriodWindow, explicitWindow, periodWindow, windowMonths, type PeriodPreset } from '@/lib/report-period'
 import { useEffectiveTimezone } from '@/hooks/use-timezone'
 import { WorkspaceContext } from '@/contexts/workspace-context'
 import {
@@ -374,9 +375,12 @@ export default function ReportsPage() {
   const apiStart = navWindow ? navWindow.from : hasCustomRange ? customFrom : undefined
   const apiEnd = navWindow ? navWindow.to : hasCustomRange ? customTo : undefined
   // A plugin's report only takes dates: the window the page shows, presets included.
-  const pluginWindow = isPluginReport
+  const pickedPluginWindow = isPluginReport
     ? explicitWindow(periodPreset, todayInTimezone(timeZone), periodOffset, { from: customFrom, to: customTo })
     : null
+  // A plugin's report reads at most two years (ADR 0028). A 2Y preset or a
+  // wider custom range is trimmed rather than left to fail on every tab.
+  const pluginWindow = pickedPluginWindow ? clampPeriodWindow(pickedPluginWindow) : null
   // Label for the period being viewed: the month name for the month presets,
   // the covered span when the window has been stepped back or is custom, and
   // the preset's own name while the window still ends today.
@@ -440,6 +444,38 @@ export default function ReportsPage() {
     // handleSelectTab and activeTab change each render; what matters is the list and whether the active tab is on it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportsLayout.ready, pluginReportsSettled, activeShown, firstShown])
+
+  // A link can name the report and its period (?tab=&range=), from the
+  // assistant among others (ADR 0073). Applied once the list of reports is
+  // known, and again whenever the address asks for another one.
+  const [searchParams] = useSearchParams()
+  const urlTab = searchParams.get('tab')
+  const urlRange = searchParams.get('range')
+  // Keyed on the navigation: the same link opened again restores its report
+  // after another was picked by hand.
+  const { key: navigationKey } = useLocation()
+  const appliedLink = useRef<string | null>(null)
+  useEffect(() => {
+    if (!reportsLayout.ready || !pluginReportsSettled || (!urlTab && !urlRange)) return
+    const asked = navigationKey
+    if (appliedLink.current === asked) return
+    const tab = urlTab ? shownTabs.find((t) => t.key === urlTab) : allTabs.find((t) => t.key === activeTab)
+    if (!tab) return
+    appliedLink.current = asked
+    openedOnLayout.current = true
+    // A named report is selected even if it looks current: the layout may
+    // have queued its own first tab in this same render, after `activeTab`
+    // was read.
+    if (urlTab) handleSelectTab(tab.key)
+    if (urlRange && tab.rangeOptions.some((r) => r.key === urlRange)) {
+      setRangeKey(urlRange)
+      setPeriodOffset(0)
+      // The period's summary, not a point picked on the chart before.
+      setSelectedDate(null)
+    }
+    // handleSelectTab and the tab lists change each render; what matters is what the address asks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reportsLayout.ready, pluginReportsSettled, urlTab, urlRange, navigationKey])
 
   // Year picker (issue #765): one entry per year the workspace's data
   // covers, from this year back to the oldest transaction. Hidden until the
@@ -1004,7 +1040,13 @@ export default function ReportsPage() {
         // A collection with no accounts: nothing to add up, as on Securo's own tabs.
         <p className="py-10 text-center text-sm text-muted-foreground">{t('reports.noData')}</p>
       ) : (
-        <PluginReport entry={pluginReport} startDate={pluginWindow?.from} endDate={pluginWindow?.to} accountIds={acctIds} />
+        <PluginReport
+          entry={pluginReport}
+          startDate={pluginWindow?.from}
+          endDate={pluginWindow?.to}
+          requestedFrom={pickedPluginWindow?.from}
+          accountIds={acctIds}
+        />
       ))}
 
       {!isStatement && !isPluginReport && isError && (
@@ -1155,12 +1197,12 @@ export default function ReportsPage() {
       <>
       {/* Main Trend Chart */}
       <div className="bg-card rounded-xl border border-border shadow-sm mb-5">
-        <div className="px-5 pt-5 pb-2 flex items-center justify-between">
+        <div className="px-5 pt-5 pb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="text-sm font-semibold text-foreground">
             {t(currentTab.labelKey)} · {t('reports.trend')}
           </p>
           {meta && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
               {meta.type === 'net_worth' ? (
                 <div className="flex items-center gap-1.5">
                   <div className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--chart-1)' }} />
@@ -1337,12 +1379,13 @@ export default function ReportsPage() {
                   tickCount={5}
                 />
                 <Tooltip
-                  formatter={(value?: number, name?: string) => [
-                    privacyMode ? MASK : formatCurrency(value ?? 0, userCurrency, locale),
-                    name === 'value'
-                      ? t('reports.netIncome')
-                      : t(`reports.${name ?? ''}`, { defaultValue: name ?? '' }),
-                  ]}
+                  formatter={(value, name) => {
+                    const label = String(name ?? '')
+                    return [
+                      privacyMode ? MASK : formatCurrency(Number(value ?? 0), userCurrency, locale),
+                      label === 'value' ? t('reports.netIncome') : t(`reports.${label}`, { defaultValue: label }),
+                    ]
+                  }}
                   labelFormatter={(label) => label}
                   contentStyle={tooltipStyle}
                 />
@@ -1802,8 +1845,8 @@ export default function ReportsPage() {
                                     </defs>
                                     <XAxis dataKey="date" hide />
                                     <Tooltip
-                                      formatter={(value?: number) => [
-                                        privacyMode ? MASK : formatCurrency(value ?? 0, userCurrency, locale),
+                                      formatter={(value) => [
+                                        privacyMode ? MASK : formatCurrency(Number(value ?? 0), userCurrency, locale),
                                         item.label,
                                       ]}
                                       labelFormatter={(label) => label}
