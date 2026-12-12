@@ -220,12 +220,11 @@ patches:
   - target:
       kind: Deployment
       name: securo-beat
+    # beat only writes to redis and its network policy blocks postgres, so
+    # wait-for-schema could never finish there. Drop it; keep the policy.
     patch: |-
-      - op: add
-        path: /spec/template/spec/initContainers/0/envFrom/-
-        value:
-          secretRef:
-            name: securo-postgres
+      - op: remove
+        path: /spec/template/spec/initContainers
   - target:
       kind: Deployment
       name: securo-worker
