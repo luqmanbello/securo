@@ -180,3 +180,15 @@ mcpServer:
 # here.
 postgresql:
   enabled: true
+  # Pinned to an exact version and digest. The chart's `pg16` is a moving tag: it
+  # now means pgvector 1.0.0 on Debian 13, whose newer glibc sorts text differently
+  # from the Debian 12 this database was created on, which can corrupt text indexes
+  # without an error. Stay on a `-bookworm` image; moving to Debian 13 needs a
+  # REINDEX of the whole database in the same window.
+  image:
+    tag: "0.8.7-pg16-bookworm@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f"
+
+# Pinned for the same reason: `8-alpine` moves across Redis minor versions.
+redis:
+  image:
+    tag: "8.10.5-alpine@sha256:2a58d42216369bf49c5054fd0c6dd01586c1805f84af3ec93a3bcb88f8d119cd"
