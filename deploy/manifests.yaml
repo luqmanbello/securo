@@ -884,7 +884,7 @@ spec:
     spec:
       containers:
         - name: postgresql
-          image: "docker.io/pgvector/pgvector:pg16"
+          image: "docker.io/pgvector/pgvector:0.8.7-pg16-bookworm@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f"
           imagePullPolicy: IfNotPresent
           args:
             - -c
@@ -947,7 +947,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: redis
-          image: "docker.io/library/redis:8-alpine"
+          image: "docker.io/library/redis:8.10.5-alpine@sha256:2a58d42216369bf49c5054fd0c6dd01586c1805f84af3ec93a3bcb88f8d119cd"
           imagePullPolicy: IfNotPresent
           ports:
             - name: tcp-redis
