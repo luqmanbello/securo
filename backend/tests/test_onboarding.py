@@ -1,7 +1,7 @@
 """The first-run conversation: the tree, its answers and the first finding."""
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -27,12 +27,53 @@ async def test_reads_the_tree_and_no_answers_yet(client, auth_headers):
     body = r.json()
     assert body["answers"] is None
     assert body["can_open_business"] is True
-    assert body["assistant"] is True
+    # Agents are on, but this workspace has none to read a sentence.
+    assert body["assistant"] is False
     assert body["catalog"]["intents"]["couple"][-1] == "household"
     assert body["catalog"]["branches"]["dream"] == {
         "what": ["trip", "home", "car", "other"],
         "when": ["6m", "1y", "2y"],
     }
+
+
+@pytest.mark.asyncio
+async def test_offers_the_assistant_only_when_the_workspace_has_one(
+    client, session, test_user, test_workspace, auth_headers
+):
+    from app.agents.models import Agent
+
+    assert (await client.get(URL, headers=auth_headers)).json()["assistant"] is False
+
+    session.add(Agent(id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, name="A",
+                      provider="openai", model="gpt-4o-mini", is_default=True))
+    await session.commit()
+    assert (await client.get(URL, headers=auth_headers)).json()["assistant"] is True
+
+
+@pytest.mark.asyncio
+async def test_an_archived_agent_is_no_assistant(client, session, test_user, test_workspace, auth_headers):
+    from app.agents.models import Agent
+
+    session.add(Agent(id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, name="A",
+                      provider="openai", model="gpt-4o-mini", is_archived=True))
+    await session.commit()
+
+    assert (await client.get(URL, headers=auth_headers)).json()["assistant"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_managed_instance_always_has_its_assistant(client, auth_headers):
+    with patch("app.agents.services.managed_assistant.managed_assistant_enabled", return_value=True):
+        r = await client.get(URL, headers=auth_headers)
+
+    assert r.json()["assistant"] is True
+
+
+@pytest.mark.asyncio
+async def test_no_assistant_without_agents(client, auth_headers, monkeypatch):
+    monkeypatch.setenv("AGENTS_ENABLED", "false")
+
+    assert (await client.get(URL, headers=auth_headers)).json()["assistant"] is False
 
 
 @pytest.mark.asyncio
@@ -52,6 +93,18 @@ async def test_keeps_the_answers_on_the_workspace(client, session, test_workspac
     assert record["branch"] == {"months": "6"}
     assert record["source"] == "chips"
     assert record["skipped"] is False
+    assert "numbers" not in record
+
+
+@pytest.mark.asyncio
+async def test_keeps_where_the_numbers_come_from(client, session, test_workspace, auth_headers):
+    r = await client.post(
+        URL, headers=auth_headers, json={"audience": "personal", "intents": [], "numbers": "accounts"}
+    )
+
+    assert r.status_code == 200, r.text
+    await session.refresh(test_workspace)
+    assert test_workspace.onboarding["numbers"] == "accounts"
 
 
 @pytest.mark.parametrize(
@@ -62,6 +115,7 @@ async def test_keeps_the_answers_on_the_workspace(client, session, test_workspac
         ({"audience": "personal", "intents": ["reserve"], "branch": {"months": "48"}}, "unknown_answer"),
         # The follow-up belongs to the first intent only.
         ({"audience": "personal", "intents": ["reserve", "dream"], "branch": {"what": "trip"}}, "unknown_answer"),
+        ({"audience": "personal", "intents": [], "numbers": "spreadsheet"}, "unknown_answer"),
     ],
 )
 @pytest.mark.asyncio
@@ -495,3 +549,32 @@ def test_a_dream_is_priced_in_the_workspace_currency_whatever_the_finding_says()
                  "finding": {"kind": "subscriptions", "count": 2, "monthly": 50.0, "currency": "USD"}}
     [goal] = onboarding_discovery_service.proposals(discovery, "pt-BR", record, "BRL")
     assert goal["proposed"]["currency"] == "BRL"
+
+
+@pytest.mark.asyncio
+async def test_no_reserve_is_called_for_when_more_came_back_than_was_spent(
+    session, test_user, test_workspace
+):
+    """A refund above the month's spending leaves it negative (#1177)."""
+    account = Account(id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, name="Conta",
+                      type="checking", balance=Decimal("500"), currency="BRL")
+    shop = Category(id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, name="Compras",
+                    icon="home", color="#00F")
+    session.add_all([account, shop])
+    await session.flush()
+    last_month = (app_today().replace(day=1) - timedelta(days=1)).replace(day=5)
+    await _spend(session, test_user, test_workspace, account, shop, "10.00", last_month)
+    for amount, category_id in (("40.00", shop.id), ("1000.00", None)):
+        session.add(Transaction(id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+                                account_id=account.id, description="Crédito", amount=Decimal(amount),
+                                date=last_month, type="credit", source="manual", currency="BRL",
+                                category_id=category_id, created_at=datetime.now(timezone.utc)))
+    test_workspace.onboarding = {"audience": "personal", "intents": ["reserve"], "branch": {"months": "6"}}
+    await session.commit()
+
+    result = await onboarding_discovery_service.discover(session, test_workspace, test_user.id)
+
+    assert (result["finding"] or {}).get("kind") != "reserve"
+    assert "reserve" not in result["extra"]
+    proposed = onboarding_discovery_service.proposals(result, "pt-BR", test_workspace.onboarding, "BRL")
+    assert [p for p in proposed if p["intent"] == "reserve"] == []

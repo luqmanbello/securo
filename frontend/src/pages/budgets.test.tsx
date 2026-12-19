@@ -140,6 +140,36 @@ describe('Budget settings page', () => {
     expect(description.parentElement).toHaveClass('min-w-0')
   })
 
+  it('keeps the category name and the full suggested amount in a narrow suggestion row', async () => {
+    const longName = 'Restaurants and food delivery'
+    api.budgets.suggestions.mockResolvedValue({
+      month: '2026-10-01', months_requested: 3, months_analyzed: 3,
+      suggestions: [{
+        category_id: 'food', category_name: longName, category_icon: 'x', category_color: '#000', group_id: 'g', group_name: 'Housing',
+        suggested_amount: '2806.00', total_spent: '8418.00', months_with_data: 3, existing_budget: false,
+      }],
+    })
+    const { user } = renderWithProviders(<BudgetsPage />)
+
+    await user.click(await screen.findByRole('button', { name: t('budgets.suggest') }))
+    const dialog = await screen.findByRole('dialog')
+    const name = await within(dialog).findByText(longName)
+    const amount = within(dialog).getByRole('spinbutton', { name: `${longName} ${t('budgets.amount')}` })
+    const spent = within(dialog).getByText(t('budgets.suggestSpent', { amount: '$8,418.00' }))
+
+    expect(amount).toHaveValue(2806)
+    // jsdom has no layout, so the classes that decide the 390px layout are what can be asserted:
+    // below sm the name wraps on its own line instead of truncating to nothing, the spent text
+    // can wrap, and the amount input keeps its width.
+    expect(name).toHaveClass('min-w-0', 'break-words', 'sm:truncate')
+    expect(name).not.toHaveClass('truncate')
+    expect(name.parentElement).toHaveClass('flex-col', 'sm:flex-row')
+    expect(spent).not.toHaveClass('whitespace-nowrap')
+    expect(spent.parentElement).toContainElement(amount)
+    expect(amount).toHaveClass('w-28', 'shrink-0')
+    expect(amount).not.toHaveClass('w-full')
+  })
+
   it('saves budget edits together and persists a recurring toggle-off without changing amount', async () => {
     const { user } = renderWithProviders(<BudgetsPage />)
     const rentInput = await screen.findByRole('textbox', { name: t('budgets.budgetFor', { category: 'Rent' }) })
@@ -342,6 +372,24 @@ describe('Budget spending in the inline editor', () => {
     }
   })
 
+  it.each([[null, '$400.00'], [['checking'], '$450.00']] as const)(
+    'totals the panel as the spending it opens from, with accounts %s', async (accountIds, total) => {
+      mockSpending()
+      api.activeAccountIds = accountIds as never
+      api.transactions.list.mockResolvedValue({ items: [{
+        id: 'tx-rent', description: 'October rent payment', date: selectedMonth, type: 'debit',
+        amount: 450, amount_primary: 450, currency: 'USD', status: 'posted',
+        // A friend paid part of it back; picked accounts count full amounts.
+        reimbursed_part: 50, reimbursed_part_primary: 50,
+      }], total: 1 })
+      const { user } = renderWithProviders(<BudgetsPage />)
+      await screen.findByText('$450.00')
+      await user.click(categoryTrigger())
+
+      expect(await screen.findByText('October rent payment')).toBeInTheDocument()
+      expect(within(screen.getByRole('complementary')).getAllByText(total).length).toBeGreaterThan(0)
+    })
+
   it('opens the real panel by keyboard without losing drafts, and restores focus when closed', async () => {
     mockSpending()
     api.transactions.list.mockResolvedValue({ items: [{
@@ -362,7 +410,7 @@ describe('Budget spending in the inline editor', () => {
     expect(await screen.findByText('October rent payment')).toBeInTheDocument()
     expect(screen.getByRole('complementary')).toHaveFocus()
     expect(api.transactions.list).toHaveBeenCalledWith(expect.objectContaining({
-      category_id: 'rent', type: 'debit', ...monthRange('2026-10'),
+      category_id: 'rent', type: 'expense', ...monthRange('2026-10'),
       account_ids: undefined, user_pnl_only: true,
     }))
     expect(budgetInput()).toHaveValue('1200')

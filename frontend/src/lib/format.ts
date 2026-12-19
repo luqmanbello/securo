@@ -272,6 +272,76 @@ export function formatCompactCurrency(
 }
 
 /**
+ * Format a plain number in compact notation ("950", "12.5K", "9.9B", "10T";
+ * "9,9 bi", "10 tri" in Portuguese), for chart ticks that carry no currency.
+ *
+ * Hand-built suffixes stopped at "M", so ten billion became "10000.0M" and
+ * the axis clipped its leading digits; the locale's own compact forms go up
+ * to trillions in a few characters.
+ *
+ * Pass the axis `step` (see `compactTickStep`) when ticks can sit close
+ * together: one decimal turns 1.00B to 1.04B into five "1B" ticks, so the
+ * precision then follows the step instead ("1.01B", "1.0025B").
+ */
+export function formatCompactNumber(value: number, locale = 'en-US', step?: number): string {
+  const options: Intl.NumberFormatOptions = { notation: 'compact' }
+  if (step && step > 0 && value !== 0 && Number.isFinite(value)) {
+    // Digits from the value's leading one down to the step's, plus one for
+    // steps like 2.5 x 10^n.
+    const digits = Math.floor(Math.log10(Math.abs(value))) - Math.floor(Math.log10(step)) + 2
+    options.maximumSignificantDigits = Math.min(Math.max(digits, 2), 21)
+  } else {
+    options.minimumFractionDigits = 0
+    options.maximumFractionDigits = 1
+  }
+  let formatter: Intl.NumberFormat
+  try {
+    formatter = new Intl.NumberFormat(locale, options)
+  } catch {
+    formatter = new Intl.NumberFormat('en-US', options)
+  }
+  return ltrAmount(formatter.format(value))
+}
+
+/**
+ * The smallest gap between ticks on an axis drawn over `values`, for
+ * `formatCompactNumber`. Recharts' nice ticks are never closer than the
+ * range split into `tickCount - 1` parts. Undefined when there is no range.
+ */
+export function compactTickStep(values: number[], tickCount = 5): number | undefined {
+  let min = Infinity
+  let max = -Infinity
+  for (const v of values) {
+    if (!Number.isFinite(v)) continue
+    if (v < min) min = v
+    if (v > max) max = v
+  }
+  if (!(max > min)) return undefined
+  return (max - min) / (tickCount - 1)
+}
+
+/**
+ * A money-out total, as the cards and tooltips that list outflows show it:
+ * "−R$ 1.234,56" when money left, "+R$ 65,14" when more came back than left
+ * (refunds on spending categories can push a month's outflows below zero).
+ * Prefixing a fixed "-" to the formatted value gave "--R$ 65,14" then.
+ * The sign is the minus sign (U+2212), as on Transactions and Recurring, and
+ * an amount that rounds to zero carries none.
+ */
+export function formatOutflow(
+  value: number,
+  currency = 'USD',
+  locale = 'en-US',
+): string {
+  const formatted = formatCurrency(Math.abs(value), currency, locale)
+  const factor = 10 ** (currencyFormatter(currency, locale).resolvedOptions().maximumFractionDigits ?? 2)
+  // Round the magnitude: Math.round(-0.5) is -0, which would drop the sign
+  // from an amount that still formats as one cent.
+  if (Math.round(Math.abs(value) * factor) === 0) return formatted
+  return ltrAmount(`${value > 0 ? '\u2212' : '+'}${formatted}`)
+}
+
+/**
  * Format a transaction amount with its direction: `+` for a credit, `-` for
  * a debit, in front of the magnitude. Amounts that round to zero at the
  * currency's precision carry no sign, so a zero debit never reads "-$0.00".

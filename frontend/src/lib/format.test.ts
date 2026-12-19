@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  compactTickStep,
   formatAmountInput,
   formatCompactCurrency,
+  formatCompactNumber,
   formatCurrency,
+  formatOutflow,
   formatSignedAmount,
   formatUnits,
   parseAmountInput,
@@ -296,6 +299,63 @@ describe('formatAmountInput', () => {
   })
 })
 
+describe('formatCompactNumber', () => {
+  it('goes past millions to billions and trillions', () => {
+    // Hand-built suffixes stopped at "M": ten billion read "10000.0M" and the
+    // 56px axis clipped it to "0000.0M".
+    expect(formatCompactNumber(9.9e9, 'en-US')).toBe('9.9B')
+    expect(formatCompactNumber(1e10, 'en-US')).toBe('10B')
+    expect(formatCompactNumber(1e13, 'en-US')).toBe('10T')
+  })
+
+  it('uses the locale forms', () => {
+    expect(normalize(formatCompactNumber(9.9e9, 'pt-BR'))).toBe('9,9 bi')
+    expect(normalize(formatCompactNumber(1e10, 'pt-BR'))).toBe('10 bi')
+    expect(normalize(formatCompactNumber(1e13, 'pt-BR'))).toBe('10 tri')
+  })
+
+  it('keeps small ticks and the sign', () => {
+    expect(formatCompactNumber(950, 'en-US')).toBe('950')
+    expect(formatCompactNumber(12_500, 'en-US')).toBe('12.5K')
+    expect(formatCompactNumber(-2_400_000, 'en-US')).toBe('-2.4M')
+  })
+
+  it('stays short enough for the axis at every magnitude', () => {
+    for (const value of [9.9e9, 1e10, 1e13, -1e13]) {
+      expect(normalize(formatCompactNumber(value, 'pt-BR')).length).toBeLessThanOrEqual(7)
+    }
+  })
+
+  it('tells close ticks apart on a narrow range', () => {
+    // A value chart scaled to its own min and max puts 1.00B to 1.04B on
+    // the axis: one decimal turned every tick into "1B".
+    const ticks = [1e9, 1.01e9, 1.02e9, 1.03e9, 1.04e9]
+    const step = compactTickStep([1e9, 1.04e9])
+    expect(ticks.map(v => formatCompactNumber(v, 'en-US', step))).toEqual([
+      '1B', '1.01B', '1.02B', '1.03B', '1.04B',
+    ])
+    expect(ticks.map(v => normalize(formatCompactNumber(v, 'pt-BR', step)))).toEqual([
+      '1 bi', '1,01 bi', '1,02 bi', '1,03 bi', '1,04 bi',
+    ])
+  })
+
+  it('tells quarter steps apart', () => {
+    const ticks = [1e9, 1.0025e9, 1.005e9, 1.0075e9, 1.01e9]
+    const step = compactTickStep(ticks)
+    expect(ticks.map(v => formatCompactNumber(v, 'en-US', step))).toEqual([
+      '1B', '1.0025B', '1.005B', '1.0075B', '1.01B',
+    ])
+  })
+
+  it('keeps the short form when the range is wide', () => {
+    const step = compactTickStep([0, 1e10])
+    expect(formatCompactNumber(7.5e9, 'en-US', step)).toBe('7.5B')
+    expect(formatCompactNumber(0, 'en-US', step)).toBe('0')
+    expect(compactTickStep([5e9, 5e9])).toBeUndefined()
+    expect(compactTickStep([])).toBeUndefined()
+  })
+})
+
 describe('formatCompactCurrency', () => {
   it('keeps a six-figure amount short enough for a chart tick', () => {
     // The full form is "-R$340,000.00": far past the width an axis tick gets,
@@ -323,5 +383,29 @@ describe('formatCompactCurrency', () => {
 
   it('falls back to a dollar format on a malformed locale', () => {
     expect(normalize(formatCompactCurrency(1500, 'USD', 'not a locale'))).toBe('$1.5K')
+  })
+})
+
+describe('formatOutflow', () => {
+  it('writes money out with one minus sign', () => {
+    expect(normalize(formatOutflow(1234.56, 'BRL', 'pt-BR'))).toBe('\u2212R$ 1.234,56')
+    expect(formatOutflow(1234.56, 'USD', 'en-US')).toBe('\u2212$1,234.56')
+  })
+
+  it('writes outflows below zero as money back, never with two signs', () => {
+    expect(normalize(formatOutflow(-65.14, 'BRL', 'pt-BR'))).toBe('+R$ 65,14')
+    expect(formatOutflow(-65.14, 'USD', 'en-US')).toBe('+$65.14')
+  })
+
+  it('leaves amounts that round to zero unsigned', () => {
+    expect(formatOutflow(0, 'USD', 'en-US')).toBe('$0.00')
+    expect(formatOutflow(-0.004, 'USD', 'en-US')).toBe('$0.00')
+    expect(normalize(formatOutflow(0.4, 'JPY', 'ja-JP'))).toBe(normalize(formatCurrency(0, 'JPY', 'ja-JP')))
+  })
+
+  it('keeps the sign on an amount half a unit from zero, which still formats as one unit', () => {
+    expect(formatOutflow(-0.005, 'USD', 'en-US')).toBe('+$0.01')
+    expect(formatOutflow(0.005, 'USD', 'en-US')).toBe('\u2212$0.01')
+    expect(normalize(formatOutflow(-0.5, 'JPY', 'ja-JP'))).toBe(`+${normalize(formatCurrency(1, 'JPY', 'ja-JP'))}`)
   })
 })

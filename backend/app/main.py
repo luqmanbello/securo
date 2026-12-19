@@ -32,6 +32,7 @@ from app.api.reconciliation import router as reconciliation_router
 from app.api.rules import router as rules_router
 from app.api.assets import router as assets_router
 from app.api.asset_groups import router as asset_groups_router
+from app.api.price_history import router as price_history_router
 from app.api.collections import router as collections_router
 from app.api.reports import router as reports_router
 from app.api.search import router as search_router
@@ -295,6 +296,21 @@ async def _dispatch_startup_sync() -> None:
         await _release_startup_sync(key)
 
 
+def _dispatch_rule_pack_refresh() -> None:
+    """Bring installed built-in rule packs up to date (ADR 0079).
+
+    Every API process may send it: the task does nothing once the packs this
+    version ships were applied, and a refresh that loses a race to another
+    changes nothing.
+    """
+    try:
+        from app.worker import celery_app  # noqa: F811
+
+        celery_app.send_task("app.tasks.rule_pack_tasks.refresh_installed_rule_packs")
+    except Exception:
+        logger.exception("Startup: failed to dispatch the rule pack refresh")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Before anything else, and before any request can be served.
@@ -321,6 +337,7 @@ async def lifespan(app: FastAPI):
     app.state.stored_key_task = asyncio.create_task(_load_stored_secret_key())
 
     await _dispatch_startup_sync()
+    _dispatch_rule_pack_refresh()
     # Background pre-warm of the Tesouro cache (non-blocking; gated to BRL
     # instances inside the helper). Kept on app.state so it isn't GC'd.
     app.state.tesouro_warm_task = asyncio.create_task(_warm_tesouro_cache())
@@ -453,6 +470,7 @@ app.include_router(goals_router)
 app.include_router(groups_router)
 app.include_router(assets_router)
 app.include_router(asset_groups_router)
+app.include_router(price_history_router)
 app.include_router(collections_router)
 app.include_router(dashboard_router)
 app.include_router(reports_router)
@@ -495,6 +513,8 @@ if settings.pluggy_webhook_enabled:
     app.include_router(webhooks_router)
 
 
+
+
 # Optional agents/MCP/LLM module — fully gated by AGENTS_ENABLED so users
 # who don't want this feature pay zero cost (no imports, no routes, no
 # background tasks). The module itself is self-contained in app/agents/.
@@ -516,6 +536,8 @@ if os.getenv("AGENTS_ENABLED", "false").strip().lower() in ("1", "true", "yes", 
         # Document reading is part of the agents module (ADR 0037): with
         # agents off, none of its code is even imported.
         from app.api.document_extractions import router as document_ai_router
+        # The agent for what the rules leave uncategorized (ADR 0076).
+        from app.api.category_fallback import router as category_fallback_router
 
         # Mount literal-prefix routers (conversations, connections,
         # mcp-tokens) BEFORE the generic agents router so paths like
@@ -534,6 +556,7 @@ if os.getenv("AGENTS_ENABLED", "false").strip().lower() in ("1", "true", "yes", 
         app.include_router(agents_chat_router)
         app.include_router(agents_knowledge_router)
         app.include_router(document_ai_router)
+        app.include_router(category_fallback_router)
         logger.info("Agents feature enabled — mounted /api/agents routes")
     except Exception:
         logger.exception("Agents feature flag is on but import failed; routes not mounted")

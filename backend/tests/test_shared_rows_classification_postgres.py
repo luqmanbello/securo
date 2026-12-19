@@ -15,9 +15,13 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from decimal import Decimal
+from typing import cast
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, insert, literal, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.expression import ClauseElement, Executable
 
 from app.core import row_security
 from app.core.app_clock import app_today
@@ -34,6 +38,7 @@ from app.services import transaction_service
 from app.services._query_filters import (
     counts_as_pnl,
     counts_as_user_pnl_row,
+    is_money_back,
     is_transfer_row,
     line_category_id,
     viewer_shared_pnl,
@@ -204,6 +209,8 @@ def _month(when):
 FILTERS = {
     "none": {},
     "transfer": {"txn_type": "transfer"},
+    "income": {"txn_type": "income"},
+    "expense": {"txn_type": "expense"},
     "user_pnl_only": {"user_pnl_only": True},
     "exclude_ignored": {"exclude_ignored": True},
 }
@@ -230,9 +237,9 @@ async def test_owner_in_another_workspace_counts_only_what_its_list_shows(stack,
         assert "a own_split" not in rows
         assert total == 7  # a2's own row and B's six shared rows
         assert summary == {
-            "income": Decimal("15"),
-            "expense": Decimal("10") + Decimal("20") + Decimal("35"),
-            "net": Decimal("15") - Decimal("65"),
+            "income": Decimal("0"),
+            "expense": Decimal("10") + Decimal("20") + Decimal("35") - Decimal("15"),
+            "net": -Decimal("50"),
             "excluded": Decimal("50") + Decimal("25") + Decimal("65") + Decimal("45"),
         }, row_security_on
 
@@ -248,16 +255,19 @@ async def test_reference_leaves_foreign_transfer_and_ignored_money_out(stack, mo
     # 15; A's own food and split rows are split with B, so A's halves count
     # (30, and 20 food + 30 transfer); A's own transfer counts whole as
     # excluded.
-    assert summary["income"] == Decimal("15")
-    assert summary["expense"] == Decimal("30") + Decimal("20") + Decimal("35") + Decimal("20")
+    assert summary["income"] == Decimal("0")
+    # The refund is filed in food, so it comes off spending (#1177).
+    assert summary["expense"] == (
+        Decimal("30") + Decimal("20") + Decimal("35") + Decimal("20") - Decimal("15")
+    )
     assert summary["excluded"] == (
         Decimal("80") + Decimal("50") + Decimal("25") + Decimal("65") + Decimal("45") + Decimal("30")
     )
     # The shared projections read the row's own category (they do not split
     # by lines): the split rows have none, so their halves count as expenses.
-    assert shared["pnl_nominal"] == (15.0, 20.0 + 100.0 + 45.0)
+    assert shared["pnl_nominal"] == (0.0, 20.0 + 100.0 + 45.0 - 15.0)
     assert shared["by_category_nominal"] == {
-        people["b"]["cats"]["food"].id: 20.0,
+        people["b"]["cats"]["food"].id: 5.0,
         None: 145.0,
     }
 
@@ -276,7 +286,7 @@ async def test_reference_filters(stack, monkeypatch):  # noqa: F811
     rows, total, summary = await _list(stack, monkeypatch, False, a, user_pnl_only=True)
     assert rows == ["a own_food", "a own_split", "b food", "b refund", "b split"]
     assert (summary["income"], summary["expense"], summary["excluded"]) == (
-        Decimal("15"), Decimal("105"), Decimal("30") + Decimal("65"),
+        Decimal("0"), Decimal("90"), Decimal("30") + Decimal("65"),
     )
 
     rows, total, _ = await _list(stack, monkeypatch, False, a, exclude_ignored=True)
@@ -310,6 +320,7 @@ async def test_foreign_categories_stay_unreadable(stack, monkeypatch):  # noqa: 
         result = await session.execute(text("SELECT * FROM securo_shared_classification()"))
         assert list(result.keys()) == [
             "transaction_id", "transfer", "ignored", "lines_counting", "transfer_amount", "outside_amount",
+            "money_back", "money_back_amount",
         ]
         rows = {row[0]: tuple(row[1:]) for row in result}
     assert names == []
@@ -318,10 +329,11 @@ async def test_foreign_categories_stay_unreadable(stack, monkeypatch):  # noqa: 
     # A's own split row in "a" is shared to a group of A's, but it is A's
     # workspace that is bound here, so it is not answered.
     assert {by_key[i]: flags for i, flags in rows.items()} == {
-        "transfer": (True, False, None, None, None),
-        "ignored": (False, True, None, None, None),
-        "split": (False, False, True, Decimal("130"), Decimal("130")),
-        "split_out": (False, False, False, Decimal("50"), Decimal("90")),
+        "transfer": (True, False, None, None, None, False, None),
+        "ignored": (False, True, None, None, None, False, None),
+        "split": (False, False, True, Decimal("130"), Decimal("130"), False, None),
+        "split_out": (False, False, False, Decimal("50"), Decimal("90"), False, None),
+        "refund": (False, False, None, None, None, True, None),
     }
     # Without a person (an access token's request), nothing is shared.
     async with stack.app() as session, session.begin():
@@ -334,6 +346,110 @@ async def test_foreign_categories_stay_unreadable(stack, monkeypatch):  # noqa: 
         assert public is False
 
 
+async def test_a_split_shared_credit_is_read_line_by_line_in_both_modes(stack, monkeypatch):  # noqa: F811
+    """Part pay, part refund, part transfer: each line of a credit shared from
+    another workspace goes to its own total, lines hidden or not (#1177)."""
+    people, _ = await _seed(stack)
+    b = people["b"]
+    async with stack.owner() as session, session.begin():
+        pay = Category(id=uuid.uuid4(), user_id=b["user"].id, workspace_id=b["ws"].id,
+                       name="b Pay", is_income=True)
+        session.add(pay)
+        row = await session.get(Transaction, b["rows"]["refund"].id)
+        row.category_id = None
+        row.has_category_lines = True
+        await session.flush()
+        for position, (category_id, amount) in enumerate(
+            ((pay.id, "10"), (b["cats"]["food"].id, "14"), (b["cats"]["transfer"].id, "6"))
+        ):
+            session.add(TransactionCategoryLine(
+                workspace_id=b["ws"].id, transaction_id=row.id, category_id=category_id,
+                amount=Decimal(amount), position=position,
+            ))
+    off = await _list(stack, monkeypatch, False, people["a"])
+    on = await _list(stack, monkeypatch, True, people["a"])
+    assert on == off
+    # A's halves: 5 of income, 7 off the 105 spent, 3 more set aside.
+    assert (on[2]["income"], on[2]["expense"], on[2]["excluded"]) == (
+        Decimal("5"), Decimal("98"), Decimal("298"),
+    )
+
+
+class _Explain(Executable, ClauseElement):
+    inherit_cache = False
+
+    def __init__(self, statement):
+        self.statement = statement
+
+
+@compiles(_Explain, "postgresql")
+def _compile_explain(element, compiler, **kw):
+    return "EXPLAIN (FORMAT JSON) " + compiler.process(element.statement, **kw)
+
+
+def _scans(node):
+    yield node
+    for child in node.get("Plans", []):
+        yield from _scans(child)
+
+
+async def test_lines_correction_reads_the_shared_rows_by_key(stack, monkeypatch):  # noqa: F811
+    """The summary's split correction finds its few shared rows through the
+    primary key, not by scanning every transaction the database holds (#753)."""
+    people, _ = await _seed(stack)
+    table = Transaction.__table__
+    async with stack.owner() as session, session.begin():
+        # A long history of the viewer's own: none of it is shared, so none
+        # of it is what the correction looks for.
+        source = people["a"]["rows"]["own_food"].id
+        n = func.generate_series(1, 20000).table_valued("n")
+        await session.execute(insert(Transaction).from_select(
+            [c.name for c in table.columns],
+            select(*(func.gen_random_uuid() if c.name == "id" else c for c in table.columns))
+            .select_from(table)
+            .join(n, literal(True))
+            .where(table.c.id == source),
+        ))
+    async with stack.owner() as session, session.begin():
+        # Only this test's schema: a bare ANALYZE walks every schema in the
+        # database and can deadlock with another worker's DROP SCHEMA teardown.
+        tables = (await session.execute(text(
+            "SELECT quote_ident(tablename) FROM pg_tables WHERE schemaname = current_schema()"
+        ))).scalars().all()
+        await session.execute(text("ANALYZE " + ", ".join(tables)))
+
+    plans = []
+    original = transaction_service._shared_lines_share
+
+    class Explaining:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, statement):
+            plans.append((await self.session.execute(_Explain(statement))).scalar_one()[0]["Plan"])
+            return await self.session.execute(statement)
+
+    async def explained(session, *args, **kwargs):
+        return await original(cast(AsyncSession, Explaining(session)), *args, **kwargs)
+
+    for name in ("none", "transfer"):
+        off = await _list(stack, monkeypatch, False, people["a"], **FILTERS[name])
+        with monkeypatch.context() as patched:
+            patched.setattr(transaction_service, "_shared_lines_share", explained)
+            on = await _list(stack, monkeypatch, True, people["a"], **FILTERS[name])
+        # Same total and summary as row security off (the page differs: the
+        # long history is ordered by date only).
+        assert on[1:] == off[1:], name
+
+    assert len(plans) == 2
+    for plan in plans:
+        full = [
+            node for node in _scans(plan)
+            if node.get("Relation Name") == "transactions" and node["Node Type"] == "Seq Scan"
+        ]
+        assert full == [], full
+
+
 async def test_off_calls_neither_function(monkeypatch):
     monkeypatch.setattr(get_settings(), "row_security_enabled", False)
     for clause in (
@@ -341,5 +457,6 @@ async def test_off_calls_neither_function(monkeypatch):
         counts_as_pnl(line_category_id()),
         counts_as_user_pnl_row(),
         is_transfer_row(),
+        is_money_back(Transaction.category_id),
     ):
         assert "securo_shared" not in str(select(Transaction.id).where(clause))

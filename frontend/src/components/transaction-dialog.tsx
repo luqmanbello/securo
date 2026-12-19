@@ -54,7 +54,11 @@ import { TransactionAttachments } from '@/components/transaction-attachments'
 import type { AttachmentPreview } from '@/components/transaction-attachments'
 import { TransactionSplitsSection, type TransactionSettleInput } from '@/components/transaction-splits-section'
 import { TransactionReimbursementsSection } from '@/components/transaction-reimbursements-section'
-import { buildInstallmentSeriesInput, hasNonStatusChange, isManualInstallmentSeriesRow } from '@/lib/installment-series'
+import {
+  buildInstallmentSeriesInput,
+  hasNonStatusChange,
+  isManualInstallmentSeriesRow,
+} from '@/lib/installment-series'
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import type { Account, Transaction, RecurringTransaction, TransactionSplitsInput, TransactionEditPayload, InstallmentSeriesInput, TransactionApplyScope, CategoryGroup, Category, CategoryLineShareType, Rule, RuleCondition, RuleConditionNode, Payee } from '@/types'
 import { TransactionCategoryLinesSection } from '@/components/transaction-category-lines-section'
@@ -75,7 +79,7 @@ export type TransactionSavePayload = TransactionEditPayload & {
 }
 
 type TransactionAccount = Pick<Account, 'id' | 'name'> & Partial<Pick<Account,
-  'display_name' | 'masked_number' | 'institution_name' | 'institution_logo_url' | 'type' | 'currency' | 'secured_asset_id' | 'loan_kind'
+  'display_name' | 'masked_number' | 'institution_name' | 'institution_logo_url' | 'type' | 'currency' | 'secured_asset_id' | 'loan_kind' | 'connection_id'
 >>
 
 const originBadgeClass = 'max-w-full justify-start whitespace-normal bg-background ps-1 pe-2 text-[11px] font-normal'
@@ -174,7 +178,7 @@ export function TransactionDialog({
   accounts: TransactionAccount[]
   recurringMatch?: RecurringTransaction
   onSave: (data: TransactionSavePayload, recurringData?: { frequency: string; end_date?: string }, installmentData?: InstallmentSeriesInput, pendingFiles?: File[], action?: SaveAction) => void
-  onDelete?: () => void
+  onDelete?: (applyTo: TransactionApplyScope) => void
   onUnlinkTransfer?: (pairId: string) => void
   onIgnoreChanged?: () => void
   onCreateRule?: (tx: Transaction) => void
@@ -192,17 +196,24 @@ export function TransactionDialog({
   const [preview, setPreview] = useState<AttachmentPreview | null>(null)
   const [pendingInstallmentEdit, setPendingInstallmentEdit] =
     useState<PendingInstallmentEdit | null>(null)
+  const [pendingInstallmentDelete, setPendingInstallmentDelete] = useState(false)
 
   const handlePreviewChange = useCallback((newPreview: AttachmentPreview | null) => {
     setPreview(newPreview)
   }, [])
 
-  if (!open && preview) setPreview(null)
+  if (!open) {
+    if (preview) setPreview(null)
+    if (pendingInstallmentEdit) setPendingInstallmentEdit(null)
+    if (pendingInstallmentDelete) setPendingInstallmentDelete(false)
+  }
   // "Save & next" swaps the transaction under an open dialog; drop the last one's preview.
   const [previewTxId, setPreviewTxId] = useState(transaction?.id)
   if (transaction?.id !== previewTxId) {
     setPreviewTxId(transaction?.id)
     if (preview) setPreview(null)
+    if (pendingInstallmentEdit) setPendingInstallmentEdit(null)
+    if (pendingInstallmentDelete) setPendingInstallmentDelete(false)
   }
   useEffect(() => () => {
     if (preview?.url) URL.revokeObjectURL(preview.url)
@@ -229,6 +240,7 @@ export function TransactionDialog({
 
   const handleClose = () => {
     setPendingInstallmentEdit(null)
+    setPendingInstallmentDelete(false)
     onClose()
   }
 
@@ -255,6 +267,22 @@ export function TransactionDialog({
     const { data, recurringData, installmentData, pendingFiles, action } = pendingInstallmentEdit
     onSave({ ...data, apply_to: scope }, recurringData, installmentData, pendingFiles, action)
     setPendingInstallmentEdit(null)
+  }
+
+  const handleDelete = onDelete
+    ? () => {
+        if (transaction && isManualInstallmentSeriesRow(transaction)) {
+          setPendingInstallmentDelete(true)
+          return
+        }
+        onDelete('this')
+      }
+    : undefined
+
+  const submitInstallmentDelete = (scope: TransactionApplyScope) => {
+    if (!onDelete) return
+    onDelete(scope)
+    setPendingInstallmentDelete(false)
   }
 
   return (
@@ -289,7 +317,7 @@ export function TransactionDialog({
               accounts={accounts}
               recurringMatch={recurringMatch}
               onSave={handleSave}
-              onDelete={onDelete}
+              onDelete={handleDelete}
               onUnlinkTransfer={onUnlinkTransfer}
               onIgnoreChanged={onIgnoreChanged}
               onCreateRule={onCreateRule}
@@ -439,6 +467,48 @@ export function TransactionDialog({
           <Button
             variant="outline"
             onClick={() => submitInstallmentEdit('all')}
+            disabled={loading}
+            className="justify-center"
+          >
+            {t('transactions.installmentScopeAll')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog
+      open={pendingInstallmentDelete}
+      onOpenChange={(scopeOpen) => {
+        if (!scopeOpen) setPendingInstallmentDelete(false)
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('transactions.installmentScopeTitle')}</DialogTitle>
+          <DialogDescription>
+            {t('transactions.installmentScopeDeleteDesc')}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="flex-col sm:flex-row sm:justify-end gap-2">
+          <Button
+            autoFocus
+            onClick={() => submitInstallmentDelete('this')}
+            disabled={loading}
+            className="justify-center"
+          >
+            {loading ? t('common.loading') : t('transactions.installmentScopeThis')}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => submitInstallmentDelete('future')}
+            disabled={loading}
+            className="justify-center"
+          >
+            {t('transactions.installmentScopeFuture')}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => submitInstallmentDelete('all')}
             disabled={loading}
             className="justify-center"
           >
@@ -689,6 +759,7 @@ function TransactionForm({
   const [isInstallment, setIsInstallment] = useState(false)
   const [installmentCount, setInstallmentCount] = useState('2')
   const [installmentFrequency, setInstallmentFrequency] = useState<RecurringTransaction['frequency']>('monthly')
+  const [postAllInstallments, setPostAllInstallments] = useState(false)
   // Optional split-with-group payload. `null` = leave splits as-is on
   // update, or no splits on create. The dedicated section component
   // owns its own UI state and surfaces a normalized payload here.
@@ -1135,7 +1206,7 @@ function TransactionForm({
     staleTime: 5 * 60 * 1000,
     enabled: isCreating,
   })
-  const allowedExtensions = useMemo(() => attachmentSettings?.allowed_extensions ?? ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'pdf', 'xml'], [attachmentSettings?.allowed_extensions])
+  const allowedExtensions = useMemo(() => attachmentSettings?.allowed_extensions ?? ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'pdf', 'xml', 'csv'], [attachmentSettings?.allowed_extensions])
   const maxFileSize = (attachmentSettings?.max_file_size_mb ?? 10) * 1024 * 1024
   const maxAttachments = attachmentSettings?.max_attachments_per_transaction ?? 10
 
@@ -1374,6 +1445,7 @@ function TransactionForm({
               installmentCount,
               installmentFrequency,
               status,
+              installmentsStatus: postAllInstallments && !selectedAccount?.connection_id ? 'posted' : 'pending',
             })
           : undefined
         onSave(txData, recurringData, installmentData, isCreating && pendingFiles.length > 0 ? pendingFiles : undefined, action)
@@ -1504,7 +1576,7 @@ function TransactionForm({
         <div className="flex items-center gap-2 p-3 text-sm bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-md">
           <span>{t('transactions.recurringInfo', {
             frequency: t(`recurring.${recurringMatch.frequency}`),
-            next: new Date(recurringMatch.next_occurrence + 'T00:00:00').toLocaleDateString(dateLocale),
+            next: new Date((recurringMatch.next_due_date ?? recurringMatch.next_occurrence) + 'T00:00:00').toLocaleDateString(dateLocale),
           })}</span>
         </div>
       )}
@@ -2115,9 +2187,10 @@ function TransactionForm({
         <MortgagePaymentEditor transaction={transaction} accounts={accounts} />
       )}
 
-      {/* Rows reports already leave out, or net another way (transfers,
-          settlements, splits among people), cannot be linked. */}
-      {!isCreating && transaction && !transaction.is_shared && !transaction.transfer_pair_id
+      {/* Rows reports already leave out, or net another way (settlements,
+          splits among people), cannot be linked. Nor can a transfer, which
+          the section says itself. */}
+      {!isCreating && transaction && !transaction.is_shared
         && !transaction.is_ignored && !transaction.exclude_from_pnl
         && transaction.source !== 'settlement' && transaction.source !== 'opening_balance'
         && !splits?.splits.length && (
@@ -2244,6 +2317,21 @@ function TransactionForm({
                   onChange={(e) => setInstallmentCount(e.target.value)}
                 />
               </div>
+              {!selectedAccount?.connection_id && (
+                <label htmlFor={`${id}-installment-post-all`} className="col-span-2 flex items-start gap-2 cursor-pointer">
+                  <input
+                    id={`${id}-installment-post-all`}
+                    type="checkbox"
+                    checked={postAllInstallments}
+                    onChange={(e) => setPostAllInstallments(e.target.checked)}
+                    className="mt-0.5 rounded border-gray-300"
+                  />
+                  <span className="text-sm">
+                    {t('transactions.installmentPostAll')}
+                    <span className="block text-xs text-muted-foreground">{t('transactions.installmentPostAllHint')}</span>
+                  </span>
+                </label>
+              )}
             </div>
           )}
         </div>
@@ -2414,6 +2502,7 @@ function TransactionForm({
           categories={categories}
           categoryGroups={categoryGroups}
           currentCategories={displayCategories}
+          currentCategoryGroups={displayCategoryGroups}
           accounts={sortedAccounts}
           payees={payeesList ?? []}
           onSave={(data) => updateRuleMutation.mutate(data)}
