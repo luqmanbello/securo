@@ -70,12 +70,15 @@ const KNOWN_MESSAGES: Record<string, string> = {
   'The amount cannot be less than what is allocated out of it': 'reimbursements.errors.shrink',
   'Unlink the reimbursements before changing the direction': 'reimbursements.errors.unlinkFirstDirection',
   'Unlink the reimbursements before splitting among people': 'reimbursements.errors.unlinkFirstGroupSplit',
+  'Unlink the reimbursements before linking it as a transfer': 'reimbursements.errors.unlinkFirstTransfer',
   'A recurring transaction with the same description, frequency and start date already exists':
     'recurring.duplicate',
   'This transaction already belongs to a recurring transaction':
     'recurring.alreadyLinked',
   'This category is used in transactions split across categories. Change those splits first.':
     'categoryLines.errors.categoryInUse',
+  'Category group is still referenced by rules and cannot be deleted. Update or remove those rules first.':
+    'groups.inUseByRules',
   'Transactions split across categories cannot move into an ignored or hidden category.':
     'categoryLines.errors.destinationInvalid',
   'These budgets are in different currencies and there is no exchange rate for their month to combine them.':
@@ -115,10 +118,18 @@ const KNOWN_MESSAGES: Record<string, string> = {
   // Fixed answers to an unexpected error, whose own text stays in the server
   // log because it can carry SQL and its parameters (task 645).
   'The goal could not be saved. Try again.': 'goals.saveFailed',
+  // The goal routes' own refusals (issue #763).
+  'Goal not found': 'goals.notFound',
+  'Linked account not found': 'goals.linkedAccountNotFound',
+  'Linked asset not found': 'goals.linkedAssetNotFound',
+  'Linked wallet not found': 'goals.linkedWalletNotFound',
   'The bank provider could not complete the request. Try again in a moment.':
     'connections.providerFailed',
   'The sync failed. Try again in a moment.': 'connections.syncFailed',
   'Something went wrong while answering. Try again.': 'agents.globalChat.unknownError',
+  // Debt payoff / goal target validation (issue #1759).
+  'Target amount must be greater than zero, or greater than a negative starting balance for debt payoff goals':
+    'goals.invalidTargetAmount',
 }
 
 /**
@@ -165,6 +176,7 @@ const KNOWN_CODES: Record<string, string> = {
   import_undo_oversell: 'import.undoOversell',
   import_undo_too_large: 'import.undoTooLarge',
   user_sole_owner: 'admin.users.soleOwner',
+  payee_has_schedules: 'payees.hasSchedules',
 }
 
 /** Whether the API message is one the app knows and translates, even when

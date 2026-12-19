@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import { TransactionDrillDown } from '@/components/transaction-drill-down'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -161,6 +161,52 @@ describe('TransactionDrillDown', () => {
 
       expect(await screen.findByText('Corner shop')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: t('dashboard.drillDownQuickCategorize') })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('account name', () => {
+    const accounts = [
+      { id: 'acc-business', name: 'Business checking', display_name: null, masked_number: null },
+      { id: 'acc-private', name: 'Checking', display_name: 'Private', masked_number: '1234' },
+    ]
+    const row = (overrides: Record<string, unknown>) => ({
+      id: 'tx', description: 'Online order', date: '2026-09-05', type: 'debit', amount: 12,
+      amount_primary: 12, currency: 'USD', status: 'posted', category: null, category_id: null,
+      attachment_count: 0, splits: [], viewer_share: null, is_shared: false, user_id: 'me', ...overrides,
+    })
+    const rows = [
+      row({ id: 'business', description: 'Business order', account_id: 'acc-business' }),
+      row({ id: 'private', description: 'Private order', account_id: 'acc-private' }),
+      row({ id: 'elsewhere', description: 'Shared order', account_id: 'acc-other-workspace' }),
+    ]
+
+    it('names the account of each row when the panel spans accounts', async () => {
+      vi.mocked(transactions.list).mockResolvedValue({ items: rows, total: rows.length } as never)
+      renderWithProviders(
+        <TransactionDrillDown filter={filter} onClose={vi.fn()} accounts={accounts as never} />,
+      )
+
+      const business = (await screen.findByText('Business order')).closest('div.flex-1') as HTMLElement
+      expect(within(business).getByText(/· Business checking$/)).toBeInTheDocument()
+      const personal = screen.getByText('Private order').closest('div.flex-1') as HTMLElement
+      expect(within(personal).getByText(/· Private$/)).toBeInTheDocument()
+      // An account the list does not have (another workspace's) adds nothing.
+      const shared = screen.getByText('Shared order').closest('div.flex-1') as HTMLElement
+      expect(within(shared).queryByText(/·/)).not.toBeInTheDocument()
+    })
+
+    it('leaves the name out when the panel lists a single account', async () => {
+      vi.mocked(transactions.list).mockResolvedValue({ items: rows.slice(0, 1), total: 1 } as never)
+      renderWithProviders(
+        <TransactionDrillDown
+          filter={{ ...filter, account_id: 'acc-business' }}
+          onClose={vi.fn()}
+          accounts={accounts as never}
+        />,
+      )
+
+      expect(await screen.findByText('Business order')).toBeInTheDocument()
+      expect(screen.queryByText(/Business checking/)).not.toBeInTheDocument()
     })
   })
 
@@ -328,6 +374,168 @@ describe('TransactionDrillDown', () => {
 
     expect((await screen.findAllByText('-$90.00')).length).toBeGreaterThan(0)
     expect(transactions.list).toHaveBeenCalledWith(expect.objectContaining({ status: 'posted', to: '2026-09-12' }))
+  })
+
+  it('takes a refund off the Expenses panel and keeps the money-back projection there', async () => {
+    const tx = (overrides: Record<string, unknown>) => ({
+      id: 'tx', description: 'Groceries', date: '2026-09-05', type: 'debit', amount: 100,
+      amount_primary: 100, currency: 'USD', status: 'posted', category: null,
+      attachment_count: 0, splits: [], viewer_share: null, is_shared: false, user_id: 'me', ...overrides,
+    })
+    vi.mocked(transactions.list).mockResolvedValue({
+      items: [tx({ id: 'buy' }), tx({ id: 'refund', description: 'Refund', type: 'credit', amount: 30, amount_primary: 30 })],
+      total: 2,
+    } as never)
+    const projected = (description: string, type: string, pnl_direction: string) => ({
+      recurring_id: description, account_id: 'account-1', description, amount: 5, amount_primary: 5,
+      currency: 'USD', type, date: '2026-09-20', category_id: 'cat', category_treat_as_transfer: false,
+      pnl_direction,
+    })
+    vi.mocked(dashboard.projectedTransactions).mockResolvedValue([
+      projected('Cashback', 'credit', 'expense'),
+      projected('Salary', 'credit', 'income'),
+    ] as never)
+
+    renderWithProviders(
+      <TransactionDrillDown
+        filter={{ title: 'Expenses', type: 'expense', from: '2026-09-01', to: '2026-09-30', ownShare: true, ownShareCredits: true }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText('Cashback')).toBeInTheDocument()
+    expect(screen.queryByText('Salary')).not.toBeInTheDocument()
+    // 100 spent, 30 back and 5 more expected back.
+    expect(screen.getAllByText('$65.00').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Projected').at(-1)!.nextElementSibling).toHaveTextContent('-$5.00')
+    expect(transactions.list).toHaveBeenCalledWith(expect.objectContaining({ type: 'expense' }))
+  })
+
+  it.each([
+    // More came back than went out: the card reads "+$30.00", so the footer does too.
+    [[{ id: 'buy', amount: 20 }, { id: 'back', type: 'credit', amount: 50 }], '+$30.00'],
+    [[{ id: 'buy', amount: 50 }, { id: 'back', type: 'credit', amount: 20 }], '\u2212$30.00'],
+  ] as const)('writes the expenses card total with the card own signs (%#)', async (rows, total) => {
+    vi.mocked(transactions.list).mockResolvedValue({
+      items: rows.map((row) => ({
+        description: row.id, date: '2026-09-05', type: 'debit', amount_primary: row.amount,
+        currency: 'USD', status: 'posted', category: null, attachment_count: 0, splits: [],
+        viewer_share: null, is_shared: false, user_id: 'me', ...row,
+      })),
+      total: rows.length,
+    } as never)
+    vi.mocked(dashboard.projectedTransactions).mockResolvedValue([] as never)
+
+    renderWithProviders(
+      <TransactionDrillDown
+        filter={{ title: 'Expenses', type: 'expense', from: '2026-09-01', to: '2026-09-30', outflowTotal: true }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText('buy')).toBeInTheDocument()
+    const footer = screen.getByText(/2 transactions/)
+    expect(footer).toHaveTextContent(total)
+    expect(footer.nextElementSibling).toHaveTextContent(total)
+    expect(document.body.textContent).not.toContain('-$30.00')
+  })
+
+  it.each([
+    ['income', '$25.00'],
+    ['expense', '-$15.00'],
+  ] as const)('lists the %s part of a split projection', async (type, total) => {
+    vi.mocked(transactions.list).mockResolvedValue({ items: [], total: 0 } as never)
+    const part = (category_id: string, amount: number, pnl_direction: string) => ({
+      category_id, category_name: category_id, category_icon: null, category_color: null,
+      amount, treat_as_transfer: false, pnl_direction,
+    })
+    vi.mocked(dashboard.projectedTransactions).mockResolvedValue([{
+      recurring_id: 'mixed', account_id: 'account-1', description: 'Mixed deposit', amount: 40,
+      amount_primary: 40, currency: 'USD', type: 'credit', date: '2026-09-20', category_id: null,
+      category_treat_as_transfer: false, pnl_direction: 'income', has_category_lines: true,
+      category_lines: [part('salary', 25, 'income'), part('groceries', 15, 'expense')],
+    }] as never)
+
+    renderWithProviders(
+      <TransactionDrillDown
+        filter={{ title: 'Card', type, from: '2026-09-01', to: '2026-09-30', ownShare: true, ownShareCredits: true }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText('Mixed deposit')).toBeInTheDocument()
+    expect(screen.getAllByText(total).length).toBeGreaterThan(0)
+  })
+
+  it('takes off what reimbursements and settlements paid back, when the list counts the user own part', async () => {
+    const tx = (overrides: Record<string, unknown>) => ({
+      id: 'tx', description: 'Groceries', date: '2026-09-05', type: 'debit', amount: 100,
+      amount_primary: 100, currency: 'USD', status: 'posted', category: null,
+      attachment_count: 0, splits: [], viewer_share: null, is_shared: false, user_id: 'me', ...overrides,
+    })
+    vi.mocked(transactions.list).mockResolvedValue({
+      items: [
+        tx({ id: 'buy', reimbursed_part: 15, reimbursed_part_primary: 15 }),
+        // Pays back an expense of another month in full: nothing of it is left here.
+        tx({ id: 'refund', description: 'Old refund', type: 'credit', amount: 30, amount_primary: 30, reimbursed_part: 30, reimbursed_part_primary: 30 }),
+        tx({ id: 'friend', description: 'Friend', type: 'credit', amount: 30, amount_primary: 30, settled_by: [{ id: 's', group_id: 'g', from_member_id: 'm', amount: 20 }] }),
+      ],
+      total: 3,
+    } as never)
+    vi.mocked(dashboard.projectedTransactions).mockResolvedValue([] as never)
+    const filter = { title: 'Expenses', type: 'expense' as const, from: '2026-09-01', to: '2026-09-30' }
+
+    const { unmount } = renderWithProviders(
+      <TransactionDrillDown filter={{ ...filter, ownShare: true, ownShareCredits: true }} onClose={vi.fn()} />,
+    )
+    expect(await screen.findByText('Groceries')).toBeInTheDocument()
+    expect(screen.queryByText('Old refund')).not.toBeInTheDocument()
+    expect(screen.getAllByText('$75.00').length).toBeGreaterThan(0)
+    unmount()
+
+    // Budgets: the same total, with the paid back row still listed.
+    const budgets = renderWithProviders(
+      <TransactionDrillDown useViewerShare filter={{ ...filter, ownShareCredits: true }} onClose={vi.fn()} />,
+    )
+    expect(await screen.findByText('Old refund')).toBeInTheDocument()
+    expect(screen.getAllByText('$75.00').length).toBeGreaterThan(0)
+    budgets.unmount()
+
+    // Picked accounts count full amounts.
+    renderWithProviders(<TransactionDrillDown filter={filter} onClose={vi.fn()} />)
+    expect((await screen.findAllByText('$40.00')).length).toBeGreaterThan(0)
+  })
+
+  it('lists the excess of an expense paid back more than in full as income, and converted cents on their own', async () => {
+    const tx = (overrides: Record<string, unknown>) => ({
+      id: 'tx', date: '2026-09-05', type: 'debit', amount: 100, amount_primary: 100, currency: 'USD',
+      status: 'posted', category: null, attachment_count: 0, splits: [], viewer_share: null,
+      is_shared: false, user_id: 'me', ...overrides,
+    })
+    vi.mocked(dashboard.projectedTransactions).mockResolvedValue([] as never)
+    const list = (type: 'income' | 'expense') => renderWithProviders(
+      <TransactionDrillDown
+        filter={{ title: 'Card', type, from: '2026-09-01', to: '2026-09-30', ownShare: true, ownShareCredits: true }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    vi.mocked(transactions.list).mockResolvedValue({
+      items: [tx({ description: 'Gift', matched_amount: 50, matched_amount_primary: 50, reimbursement_excess: true })],
+      total: 1,
+    } as never)
+    const { unmount } = list('income')
+    expect(await screen.findByText('+$50.00')).toBeInTheDocument()
+    expect(screen.getByText(/part of \$100\.00/)).toBeInTheDocument()
+    unmount()
+
+    // 0.004 of the row's currency rounds to nothing there, and is 0.40 here.
+    vi.mocked(transactions.list).mockResolvedValue({
+      items: [tx({ description: 'Cents', currency: 'BTC', amount: 0.01, amount_primary: 1, reimbursed_part: 0, reimbursed_part_primary: 0.4 })],
+      total: 1,
+    } as never)
+    list('expense')
+    expect((await screen.findAllByText('$0.60')).length).toBeGreaterThan(0)
   })
 
   it('counts the owner share of a split credit only when asked, and shows the full amount', async () => {

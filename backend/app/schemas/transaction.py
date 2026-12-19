@@ -47,11 +47,16 @@ def _bound_money_field(
     )
 
 
+# What a row may be stored as. Any other value was a 201 that reports ignored
+# and refund netting crashed on.
+TransactionType = Literal["debit", "credit"]
+
+
 class TransactionBase(BaseModel):
     description: str
     amount: Decimal
     date: _Date
-    type: str  # debit, credit
+    type: TransactionType
     external_id: Optional[str] = None
     currency: Optional[str] = None
     fx_rate: Optional[Decimal] = None
@@ -178,7 +183,7 @@ class TransactionUpdate(BaseModel):
     description: Optional[str] = None
     amount: Optional[Decimal] = None
     date: Optional[_Date] = None
-    type: Optional[str] = None
+    type: Optional[TransactionType] = None
     currency: Optional[str] = None
     account_id: Optional[uuid.UUID] = None
     category_id: Optional[uuid.UUID] = None
@@ -240,6 +245,23 @@ class TransactionUpdate(BaseModel):
     def normalize_currency(cls, value: object) -> object:
         return clean_currency_input(value, allow_null=False)
 
+    # These columns are NOT NULL too: an explicit null is a 422 here instead
+    # of a 500 at commit. Left out, they change nothing (exclude_unset).
+    @field_validator(
+        "type",
+        "description",
+        "date",
+        "account_id",
+        "is_ignored",
+        "exclude_from_pnl",
+        "status",
+    )
+    @classmethod
+    def refuse_null(cls, value: object, info: ValidationInfo) -> object:
+        if value is None:
+            raise ValueError(f"{info.field_name} cannot be null")
+        return value
+
     @field_validator("amount", "amount_primary", "fx_rate_used", "amount_primary_shown")
     @classmethod
     def check_amount_bounds(
@@ -264,8 +286,11 @@ class InstallmentSeriesCreate(BaseModel):
 
     base: TransactionCreate
     installments: int = Field(ge=2, le=360, description="Number of parcels (>= 2)")
-    # Status of the first installment; subsequent ones are created "pending".
+    # Status of the first installment.
     first_installment_status: Literal["posted", "pending"] = "posted"
+    # Status of installments 2..n. "posted" is only accepted on accounts
+    # without a bank connection, where nothing else would ever settle them.
+    installments_status: Literal["posted", "pending"] = "pending"
     # Period between installments. Defaults to monthly. Matches the
     # recurring-transaction frequencies so "repeat as installments" offers
     # the same cadence choices as a recurring bill.
@@ -318,6 +343,8 @@ class TransactionSettledBy(BaseModel):
 
 
 class TransactionRead(TransactionBase):
+    # A row stored before writes were checked keeps loading.
+    type: str  # ty: ignore[incompatible-attribute-override]
     id: uuid.UUID
     user_id: uuid.UUID
     account_id: Optional[uuid.UUID] = None
@@ -385,6 +412,15 @@ class TransactionRead(TransactionBase):
     # total adds up to the report it came from. Null on plain rows.
     matched_amount: Optional[Decimal] = None
     matched_amount_primary: Optional[Decimal] = None
+    # Set by the list when it is filtered by `income` or `expense`: what
+    # reimbursements (ADR 0033) take off the row, or off its matched part, in
+    # that total, and what settlements take off a split credit's matched part.
+    # Null when they take nothing.
+    reimbursed_part: Optional[Decimal] = None
+    reimbursed_part_primary: Optional[Decimal] = None
+    # The row was paid back more than in full and lists for the excess, its
+    # matched part, which counts on the other side: a debit in the income list.
+    reimbursement_excess: bool = False
     # Shared-transaction view fields. Set per-request when the viewer
     # is a linked member of one of this transaction's splits but not
     # its owner. The viewer sees their share amount instead of the

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Hint } from '@/components/ui/tooltip'
+import { iconDanger } from '@/lib/icon-action'
 import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { getAccountName, sortAccountsByDisplayName } from '@/lib/account-utils'
@@ -27,6 +29,7 @@ import { X, Plus, ChevronDown, Eye, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CategorySelect } from '@/components/category-select'
 import { flattenConditions, isConditionGroup } from '@/lib/rule-conditions'
+import { CONDITION_FIELDS, getOpsForField } from '@/lib/rule-summary'
 import type {
   Category,
   CategoryGroup,
@@ -36,47 +39,6 @@ import type {
   RuleConditionNode,
   RuleAction,
 } from '@/types'
-
-const CONDITION_FIELDS = [
-  { value: 'description', label: 'rules.fieldDescription' },
-  { value: 'payee', label: 'rules.fieldRawPayee' },
-  { value: 'notes', label: 'rules.fieldNotes' },
-  { value: 'amount', label: 'rules.fieldAmount' },
-  { value: 'type', label: 'rules.fieldType' },
-  { value: 'account_id', label: 'rules.fieldAccount' },
-  { value: 'payee_id', label: 'rules.fieldPayee' },
-  { value: 'date', label: 'rules.fieldDate' },
-  { value: 'status', label: 'rules.fieldStatus' },
-  { value: 'provider_category', label: 'rules.fieldProviderCategory' },
-] as const
-
-const STRING_OPS = [
-  { value: 'contains', label: 'rules.opContains' },
-  { value: 'not_contains', label: 'rules.opNotContains' },
-  { value: 'equals', label: 'rules.opEquals' },
-  { value: 'not_equals', label: 'rules.opNotEquals' },
-  { value: 'starts_with', label: 'rules.opStartsWith' },
-  { value: 'ends_with', label: 'rules.opEndsWith' },
-  { value: 'regex', label: 'rules.opRegex' },
-]
-
-const NUMERIC_OPS = [
-  { value: 'equals', label: '=' },
-  { value: 'gt', label: '>' },
-  { value: 'gte', label: '>=' },
-  { value: 'lt', label: '<' },
-  { value: 'lte', label: '<=' },
-]
-
-function getOpsForField(field: string) {
-  if (field === 'amount' || field === 'date') return NUMERIC_OPS
-  if (field === 'type') return [{ value: 'equals', label: 'rules.opIs' }]
-  if (field === 'payee_id' || field === 'account_id' || field === 'status') return [
-    { value: 'equals', label: 'rules.opIs' },
-    { value: 'not_equals', label: 'rules.opIsNot' },
-  ]
-  return STRING_OPS
-}
 
 function defaultValueForField(field: string) {
   if (field === 'type') return 'debit'
@@ -128,15 +90,24 @@ function OpToggle({ value, onChange }: { value: 'and' | 'or'; onChange: (op: 'an
 }
 
 function ConditionRow({
-  condition, accounts, payees, onChange, onRemove,
+  condition, accounts, payees, categories, categoryGroups, currentCategories, currentCategoryGroups, onChange, onRemove,
 }: {
   condition: RuleCondition
   accounts: { id: string; name: string; display_name?: string | null }[]
   payees: Payee[]
+  categories: Category[]
+  categoryGroups: CategoryGroup[]
+  currentCategories: Category[]
+  currentCategoryGroups: CategoryGroup[]
   onChange: (key: keyof RuleCondition, val: string | number) => void
   onRemove: () => void
 }) {
   const { t } = useTranslation()
+  const selectedGroupId = condition.field === 'category_group_id' ? String(condition.value) : ''
+  const currentHiddenGroup =
+    selectedGroupId && !categoryGroups.some((group) => group.id === selectedGroupId)
+      ? currentCategoryGroups.find((group) => group.id === selectedGroupId)
+      : undefined
   return (
     <div className="relative grid min-w-0 grid-cols-2 gap-2 pe-7 sm:flex sm:items-center sm:pe-0">
       <select
@@ -195,6 +166,36 @@ function ConditionRow({
           <option value="">{t('rules.selectPayee')}</option>
           {payees.map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      ) : condition.field === 'category_id' ? (
+        <div className="col-span-2 w-full min-w-0 sm:w-0 sm:flex-1">
+          <CategorySelect
+            value={String(condition.value)}
+            onChange={(val) => onChange('value', val)}
+            categories={categories}
+            groups={categoryGroups}
+            currentCategory={currentCategories.find(
+              (category) => category.id === String(condition.value),
+            )}
+            placeholder={t('rules.selectCategory')}
+            className={`${SELECT_CLASS} w-full`}
+          />
+        </div>
+      ) : condition.field === 'category_group_id' ? (
+        <select
+          className={`${SELECT_CLASS} col-span-2 w-full min-w-0 sm:w-0 sm:flex-1`}
+          value={String(condition.value)}
+          onChange={(e) => onChange('value', e.target.value)}
+        >
+          <option value="">{t('rules.selectCategoryGroup')}</option>
+          {currentHiddenGroup && (
+            <option key={currentHiddenGroup.id} value={currentHiddenGroup.id}>
+              {currentHiddenGroup.name}
+            </option>
+          )}
+          {categoryGroups.map(group => (
+            <option key={group.id} value={group.id}>{group.name}</option>
           ))}
         </select>
       ) : (
@@ -441,7 +442,7 @@ export interface RuleDialogInitialData {
 }
 
 export function RuleDialog({
-  open, onClose, rule, existingRules, categories, categoryGroups, currentCategories = [], accounts, payees, onSave, loading, initialData,
+  open, onClose, rule, existingRules, categories, categoryGroups, currentCategories = [], currentCategoryGroups = [], accounts, payees, onSave, loading, initialData,
 }: {
   open: boolean
   onClose: () => void
@@ -450,6 +451,7 @@ export function RuleDialog({
   categories: Category[]
   categoryGroups: CategoryGroup[]
   currentCategories?: Category[]
+  currentCategoryGroups?: CategoryGroup[]
   accounts: { id: string; name: string; display_name?: string | null }[]
   payees: Payee[]
   onSave: (data: Partial<Rule>) => void
@@ -688,14 +690,16 @@ export function RuleDialog({
                       <span className="text-xs font-medium text-muted-foreground">{t('rules.group')}</span>
                       <div className="flex items-center gap-1">
                         <OpToggle value={node.op} onChange={(op) => setGroupOp(i, op)} />
-                        <button
-                          type="button"
-                          className="shrink-0 p-1 text-muted-foreground transition-colors hover:text-rose-500"
-                          title={t('rules.removeGroup')}
-                          onClick={() => removeCondition(i)}
-                        >
-                          <X size={13} />
-                        </button>
+                        <Hint label={t('rules.removeGroup')}>
+                          <button
+                            aria-label={t('rules.removeGroup')}
+                            type="button"
+                            className={cn('shrink-0 p-1', iconDanger)}
+                            onClick={() => removeCondition(i)}
+                          >
+                            <X size={13} />
+                          </button>
+                        </Hint>
                       </div>
                     </div>
                     {node.conditions.map((cond, j) => (
@@ -704,6 +708,10 @@ export function RuleDialog({
                         condition={cond}
                         accounts={sortedAccounts}
                         payees={conditionPayeesFor(cond)}
+                        categories={categories}
+                        categoryGroups={categoryGroups}
+                        currentCategories={currentCategories}
+                        currentCategoryGroups={currentCategoryGroups}
                         onChange={(field, val) => updateGroupCondition(i, j, field, val)}
                         onRemove={() => removeGroupCondition(i, j)}
                       />
@@ -722,6 +730,10 @@ export function RuleDialog({
                     condition={node}
                     accounts={sortedAccounts}
                     payees={conditionPayeesFor(node)}
+                    categories={categories}
+                    categoryGroups={categoryGroups}
+                    currentCategories={currentCategories}
+                    currentCategoryGroups={currentCategoryGroups}
                     onChange={(field, val) => updateCondition(i, field, val)}
                     onRemove={() => removeCondition(i)}
                   />
@@ -766,14 +778,15 @@ export function RuleDialog({
                 >
                   <Plus size={12} /> {t('rules.addCondition')}
                 </button>
-                <button
-                  type="button"
-                  className="text-xs text-primary hover:text-primary/80 font-medium flex items-center gap-1"
-                  title={t('rules.addGroupHint')}
-                  onClick={addGroup}
-                >
-                  <Plus size={12} /> {t('rules.addGroup')}
-                </button>
+                <Hint label={t('rules.addGroupHint')}>
+                  <button
+                    type="button"
+                    className="text-xs text-primary hover:text-primary/80 font-medium flex items-center gap-1"
+                    onClick={addGroup}
+                  >
+                    <Plus size={12} /> {t('rules.addGroup')}
+                  </button>
+                </Hint>
               </div>
               {hasAmountCondition && (
                 <p className="text-xs text-muted-foreground">{t('rules.amountSignHint')}</p>

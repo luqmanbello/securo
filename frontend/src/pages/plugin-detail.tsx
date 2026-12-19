@@ -176,7 +176,7 @@ export default function PluginDetailPage() {
             <PluginConnections plugin={installed} />
           ) : tab === 'overview' ? (
             data.readme ? (
-              <PluginReadme markdown={data.readme} base={`${plugin.repository}/blob/${plugin.commit}/`} />
+              <PluginReadme markdown={data.readme} repository={plugin.repository} commit={plugin.commit} />
             ) : (
               <p className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">{t('plugins.detail.noReadme')}</p>
             )
@@ -222,6 +222,11 @@ function Actions({ plugin, canWrite, onAction }: { plugin: PluginCatalogEntry; c
           <Trash2 size={14} className="me-1.5" />
           {t('plugins.remove')}
         </Button>
+      )}
+      {plugin.newer_version && plugin.newer_min_securo_version && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          {t('plugins.detail.newerNeedsSecuro', { version: plugin.newer_version, securo: plugin.newer_min_securo_version })}
+        </p>
       )}
       {plugin.revoked && plugin.revoked_reason && (
         <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{plugin.revoked_reason}</p>
