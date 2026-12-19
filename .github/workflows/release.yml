@@ -145,10 +145,20 @@ jobs:
         with:
           version: v4.2.4
 
+      # The migration Job is named after a hash of its pod template, image
+      # included, and a Job's template can't be changed once it exists. With
+      # the placeholder tag from deploy/values.yaml that hash was the same for
+      # every release, so Argo CD could not apply the new Job over the old one
+      # and the new pods waited for a migration that never ran. Rendering with
+      # this build's digest as the tag gives each build its own Job; the next
+      # step turns the tag into a real digest pin.
       - name: Render deploy/manifests.yaml
+        env:
+          BACKEND_DIGEST: ${{ needs.build-backend.outputs.digest }}
         run: |
           set -euo pipefail
           helm template securo charts/securo -f deploy/values.yaml \
+            --set-string "backend.image.tag=${BACKEND_DIGEST#sha256:}" \
             --namespace securo --skip-tests > deploy/manifests.yaml
 
       - name: Pin images by digest
