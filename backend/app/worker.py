@@ -20,6 +20,14 @@ celery_app.conf.update(
     enable_utc=True,
 )
 
+# Without these, beat and the worker wait forever on a Redis that went away
+# without closing the connection, such as a replaced pod. socket_timeout must
+# stay above kombu's brpop_timeout (1 second), how long an idle poll waits.
+celery_app.conf.broker_transport_options = {
+    "socket_timeout": 30,
+    "socket_connect_timeout": 10,
+}
+
 celery_app.conf.beat_schedule = {
     "sync-all-connections-hourly": {
         "task": "app.tasks.sync_tasks.sync_all_connections",
