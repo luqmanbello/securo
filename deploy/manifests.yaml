@@ -5,10 +5,10 @@ kind: ServiceAccount
 metadata:
   name: securo
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
 automountServiceAccountToken: 
 
@@ -20,10 +20,10 @@ kind: ConfigMap
 metadata:
   name: securo-config
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
 data:
   FRONTEND_URL: "https://securo.local.luqmanlabs.com"
@@ -65,6 +65,7 @@ data:
   OIDC_SCOPES: "openid email profile"
   OIDC_SYNC_ROLES: "false"
   OIDC_WORKSPACE_ROLE_MAP: ""
+  PLUGGY_APP_OAUTH_REDIRECT_URIS: "com.usesecuro.securoapp://pluggy-oauth"
   PLUGGY_WEBHOOK_ROTATING: "false"
   PLUGINS_ENABLED: "false"
   PLUGINS_INDEX_URL: "https://plugins.usesecuro.com/v1/index.json"
@@ -89,21 +90,23 @@ kind: ConfigMap
 metadata:
   name: securo-frontend-nginx
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: frontend
 data:
   default.conf.template: |
     server {
-        listen 8080;
+        listen ${PORT};
         root /usr/share/nginx/html;
         index index.html;
-        # Attachments go up to STORAGE_MAX_FILE_SIZE_MB (10 MB); nginx's default limit is 1 MB.
+        # Upload body limit (nginx's default is 1 MB). Defaults to 30m via
+        # NGINX_CLIENT_MAX_BODY_SIZE (frontend.clientMaxBodySize in values.yaml),
+        # leaving headroom for multipart/form-data overhead above the 25 MB backend default.
         # Mirrors frontend/default.conf.template.
-        client_max_body_size 15m;
+        client_max_body_size ${NGINX_CLIENT_MAX_BODY_SIZE};
 
         # API proxy to backend.
         # Resolve the backend hostname at request time instead of caching the IP
@@ -116,7 +119,18 @@ data:
             resolver ${NGINX_RESOLVER} valid=5s;
             set $upstream ${BACKEND_URL};
             proxy_pass $upstream;
-            proxy_set_header Host $host;
+
+            # Templated host header to support legacy deploys ($host) and PaaS dynamic overrides
+            proxy_set_header Host ${PROXY_HOST};
+
+            # Resolves SSL/SNI handshake failures in cloud environments
+            proxy_ssl_server_name on;
+            proxy_ssl_verify ${PROXY_SSL_VERIFY};
+            proxy_ssl_verify_depth 2;
+            proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+            proxy_ssl_name $proxy_host;
+
+            # Forwards real client IPs without interfering with Host routing
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $scheme;
@@ -130,7 +144,44 @@ data:
             set $upstream ${BACKEND_URL};
             proxy_pass $upstream;
             proxy_read_timeout 300s;
-            proxy_set_header Host $host;
+
+            # Uses PROXY_HOST header to prevent 508 proxy loop on PaaS deploys
+            proxy_set_header Host ${PROXY_HOST};
+
+            # Resolves SSL/SNI handshake failures in cloud environments
+            proxy_ssl_server_name on;
+            proxy_ssl_verify ${PROXY_SSL_VERIFY};
+            proxy_ssl_verify_depth 2;
+            proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+            proxy_ssl_name $proxy_host;
+
+            # Forwards real client IPs
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        # A manual sync (especially the first one after reconnecting a bank)
+        # fetches the full transaction history inline and can outlast nginx's
+        # default 60s read timeout (issue #2016).
+        # Mirrors frontend/default.conf.template.
+        location ~ ^/api/connections/[^/]+/sync$ {
+            resolver ${NGINX_RESOLVER} valid=5s;
+            set $upstream ${BACKEND_URL};
+            proxy_pass $upstream;
+            proxy_read_timeout 300s;
+
+            # Uses PROXY_HOST header to prevent 508 proxy loop on PaaS deploys
+            proxy_set_header Host ${PROXY_HOST};
+
+            # Resolves SSL/SNI handshake failures in cloud environments
+            proxy_ssl_server_name on;
+            proxy_ssl_verify ${PROXY_SSL_VERIFY};
+            proxy_ssl_verify_depth 2;
+            proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+            proxy_ssl_name $proxy_host;
+
+            # Forwards real client IPs
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $scheme;
@@ -190,10 +241,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: securo-agent-embedding-models
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   accessModes:
@@ -209,10 +260,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: securo-agent-knowledge
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   accessModes:
@@ -228,10 +279,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: securo-attachments
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   accessModes:
@@ -247,10 +298,10 @@ kind: Service
 metadata:
   name: securo-backend
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: backend
 spec:
@@ -272,10 +323,10 @@ kind: Service
 metadata:
   name: securo-frontend
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: frontend
 spec:
@@ -297,10 +348,10 @@ kind: Service
 metadata:
   name: securo-mcp-server
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: mcp-server
 spec:
@@ -322,10 +373,10 @@ kind: Service
 metadata:
   name: securo-postgresql
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: postgresql
 spec:
@@ -347,10 +398,10 @@ kind: Service
 metadata:
   name: securo-redis-master
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: redis
 spec:
@@ -372,14 +423,17 @@ kind: Deployment
 metadata:
   name: securo-backend
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: backend
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       app.kubernetes.io/name: securo
@@ -388,7 +442,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
+        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -396,7 +450,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -420,7 +474,7 @@ spec:
               memory: 256Mi
       containers:
         - name: backend
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - uvicorn
@@ -482,14 +536,17 @@ kind: Deployment
 metadata:
   name: securo-beat
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: celery-beat
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       app.kubernetes.io/name: securo
@@ -498,7 +555,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
+        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -506,7 +563,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -530,7 +587,7 @@ spec:
               memory: 64Mi
       containers:
         - name: celery-beat
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - celery
@@ -575,10 +632,10 @@ kind: Deployment
 metadata:
   name: securo-frontend
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: frontend
 spec:
@@ -591,8 +648,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
-        checksum/nginx-config: 31bc339284bdaebb325c729364fe28386a593a7827aee5c97ef5c04564919594
+        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
+        checksum/nginx-config: e7a4dca5baf8d8e5de871a4963e28db2f27ddfb72782881d912844559a497c1d
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -600,7 +657,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: "ghcr.io/luqmanbello/securo-frontend@sha256:3dd657c39a094a51fbd131edc0dd38c20b015bc506fc5bc84e7652df97260c53"
+          image: "ghcr.io/luqmanbello/securo-frontend@sha256:c93c40e90c654aff47e643b2c35eefa44f348e6c53b1e023f80f2d8b6cbb60db"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -636,6 +693,16 @@ spec:
               value: "http://securo-backend.securo.svc.cluster.local:8000"
             - name: FRONTEND_URL
               value: "https://securo.local.luqmanlabs.com"
+            - name: NGINX_CLIENT_MAX_BODY_SIZE
+              value: "30m"
+            # The image sets these too, but one from before they existed does
+            # not, and nginx won't start with them missing from the template.
+            - name: PORT
+              value: "8080"
+            - name: PROXY_HOST
+              value: "$host"
+            - name: PROXY_SSL_VERIFY
+              value: "off"
           volumeMounts:
             - name: nginx-template
               mountPath: /etc/nginx/templates/default.conf.template
@@ -659,14 +726,17 @@ kind: Deployment
 metadata:
   name: securo-mcp-server
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: mcp-server
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       app.kubernetes.io/name: securo
@@ -681,7 +751,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -705,7 +775,7 @@ spec:
               memory: 128Mi
       containers:
         - name: mcp-server
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - uvicorn
@@ -767,14 +837,17 @@ kind: Deployment
 metadata:
   name: securo-worker
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: celery-worker
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       app.kubernetes.io/name: securo
@@ -783,7 +856,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: ea7de6c153815c83c353ae768a5a1f0f863af2aa42f345de07699afece5e5123
+        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -791,7 +864,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -809,13 +882,13 @@ spec:
           resources:
             limits:
               cpu: 500m
-              memory: 512Mi
+              memory: 768Mi
             requests:
               cpu: 100m
               memory: 256Mi
       containers:
         - name: celery-worker
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - celery
@@ -839,7 +912,7 @@ spec:
           resources:
             limits:
               cpu: 500m
-              memory: 512Mi
+              memory: 768Mi
             requests:
               cpu: 100m
               memory: 256Mi
@@ -861,10 +934,10 @@ kind: StatefulSet
 metadata:
   name: securo-postgresql
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: postgresql
 spec:
@@ -921,10 +994,10 @@ kind: StatefulSet
 metadata:
   name: securo-redis-master
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: redis
 spec:
@@ -970,12 +1043,12 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: securo-migration-f9bb9aed58
+  name: securo-migration-3980e0e0cf
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: migration
 spec:
@@ -989,7 +1062,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migration
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:19ae0e3cd7cd92318f6f9e58bb84218c7a335e7a57daa371b8e1e5e5c0552a25"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:e169c08dd7f685cf7c3d32460915bd8371f7e38451fc34109435696c920b7c12"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -1026,10 +1099,10 @@ kind: HTTPRoute
 metadata:
   name: securo
   labels:
-    helm.sh/chart: securo-0.25.0
+    helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
     app.kubernetes.io/instance: securo
-    app.kubernetes.io/version: "0.25.0"
+    app.kubernetes.io/version: "0.27.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   parentRefs:
