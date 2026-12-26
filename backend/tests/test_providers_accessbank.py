@@ -1272,3 +1272,19 @@ def test_bundled_logo_files_exist():
     public = Path(__file__).resolve().parents[2] / "frontend" / "public"
     for name in ("bybit.svg", "accessbank.png"):
         assert (public / "institution-logos" / name).is_file(), name
+
+
+# --- The app says its own name ---------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_client_names_securo_not_the_http_library():
+    """The bank's firewall answers 403 to httpx's default User-Agent.
+
+    From 2026-12-22 every sync failed at `config` for that reason, before any
+    credential was sent. This builds the real client, not the faked one.
+    """
+    async with AccessBankProvider()._client() as client:
+        user_agent = client.build_request("GET", "/api/config/").headers["User-Agent"]
+    assert user_agent.startswith("Securo/")
+    assert "httpx" not in user_agent
