@@ -456,6 +456,9 @@ class AccessBankProvider(BankProvider):
             base_url=get_settings().accessbank_base_url,
             timeout=ACCESSBANK_HTTP_TIMEOUT,
             verify=_ssl_context(),
+            # Name the app, as the other providers do. Since 2026-12-22 the
+            # bank's firewall answers 403 to httpx's default User-Agent.
+            headers={"User-Agent": "Securo/0.1 (+https://usesecuro.com)"},
         )
 
     async def _post(
