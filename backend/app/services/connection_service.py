@@ -73,6 +73,7 @@ from app.providers import get_provider
 from app.providers.enable_banking import (
     MAX_VALUE_DATE_LEAD,
     SKIPPED_TRANSACTION_STATUSES,
+    EnableBankingProvider,
     booking_date,
     dated_by_booking_only,
     entry_date,
@@ -9683,7 +9684,74 @@ async def _sync_connection(
             and _pending_catch_up_due(conn_settings, datetime.now(timezone.utc))
         )
         pending_catch_up_failed = False
-        accounts_data = await provider.get_accounts(credentials)
+        skipped_closed_account_ids: set[str] = set()
+        if isinstance(provider, EnableBankingProvider):
+            # A non-rejected link owns its UID. Fall back to the account's
+            # stored UID for feeds without a link.
+            linked_feeds = (
+                select(
+                    AccountConnectionLink.external_id,
+                    AccountConnectionLink.stable_external_id,
+                    Account.is_closed,
+                )
+                .join(Account)
+                .where(
+                    AccountConnectionLink.connection_id == connection.id,
+                    AccountConnectionLink.status != "rejected",
+                    Account.workspace_id == workspace_id,
+                )
+            )
+            legacy_feeds = select(
+                Account.external_id, Account.stable_external_id, Account.is_closed,
+            ).where(
+                Account.connection_id == connection.id,
+                Account.workspace_id == workspace_id,
+                Account.external_id.is_not(None),
+                ~exists().where(
+                    AccountConnectionLink.connection_id == connection.id,
+                    AccountConnectionLink.external_id == Account.external_id,
+                    AccountConnectionLink.status != "rejected",
+                ),
+            )
+            feeds = await session.execute(linked_feeds.union_all(legacy_feeds))
+            accounts_data = await provider.get_accounts(
+                credentials,
+                known_accounts={
+                    uid: (stable_id, is_closed) for uid, stable_id, is_closed in feeds
+                },
+            )
+            skipped_closed_account_ids = provider.skipped_closed_account_ids
+            if skipped_closed_account_ids:
+                # A legacy feed would normally get its own checkpoint when
+                # resolved below. Preserve it now, before other feeds advance
+                # the connection's checkpoint while this account is closed.
+                unlinked_closed_feeds = await session.execute(
+                    legacy_feeds.with_only_columns(
+                        Account.id, Account.external_id, Account.stable_external_id,
+                        Account.account_fingerprint,
+                    ).where(
+                        Account.is_closed.is_(True),
+                        Account.external_id.in_(skipped_closed_account_ids),
+                        ~exists().where(
+                            AccountConnectionLink.connection_id == connection.id,
+                            AccountConnectionLink.account_id == Account.id,
+                        ),
+                    )
+                )
+                for account_id, uid, stable_id, fingerprint in unlinked_closed_feeds:
+                    session.add(AccountConnectionLink(
+                        workspace_id=workspace_id,
+                        account_id=account_id,
+                        connection_id=connection.id,
+                        external_id=uid,
+                        stable_external_id=stable_id,
+                        account_fingerprint=fingerprint,
+                        is_primary_feed=True,
+                        status="active",
+                        last_synced_at=connection.last_sync_at,
+                    ))
+        else:
+            accounts_data = await provider.get_accounts(credentials)
         # A provider may note what it learned about the accounts in the
         # credentials (Enable Banking caches account details for background
         # syncs). It updates the dict in place, which the JSON column does not
@@ -9715,7 +9783,11 @@ async def _sync_connection(
         known_linked_card_numbers: dict[uuid.UUID, set[str]] = {}
         for account_id, masked_number in existing_linked_cards:
             known_linked_card_numbers.setdefault(account_id, set()).add(masked_number)
-        incoming_external_ids = {acc.external_id for acc in accounts_data}
+        # A skipped UID still belongs to this batch. Do not let a different
+        # incoming feed take its account through fallback identity matching.
+        incoming_external_ids = {
+            acc.external_id for acc in accounts_data
+        } | skipped_closed_account_ids
         incoming_institution_external_ids = frozenset(
             acc.institution_external_id
             for acc in accounts_data
