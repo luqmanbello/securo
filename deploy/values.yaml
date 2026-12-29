@@ -105,7 +105,7 @@ config:
   # unused knowledge base costs nothing.
   #
   # Sign-in with Pocket ID, the house's own passkey sign-in (homelab ADR-0292,
-  # ADR-0320), BESIDE the password, never instead of it: localAuthEnabled stays
+  # ADR-0321), BESIDE the password, never instead of it: localAuthEnabled stays
   # "true" (the chart's default). When Pocket ID is down the password works.
   # Pocket ID lets only the group `house-admin` (the owner alone) use this
   # client, and it is a public client with PKCE, so there is no secret; the
