@@ -54,11 +54,11 @@ data:
   FX_SYNC_MODE: "on_demand"
   LOCAL_AUTH_ENABLED: "true"
   OIDC_ADMIN_ROLES: ""
-  OIDC_AUTO_REGISTER: "true"
-  OIDC_DISCOVERY_URL: ""
-  OIDC_ENABLED: "false"
-  OIDC_EXISTING_USER_LINK_MODE: "disabled"
-  OIDC_PROVIDER_NAME: "OIDC"
+  OIDC_AUTO_REGISTER: "false"
+  OIDC_DISCOVERY_URL: "https://id.local.luqmanlabs.com/.well-known/openid-configuration"
+  OIDC_ENABLED: "true"
+  OIDC_EXISTING_USER_LINK_MODE: "verified_email"
+  OIDC_PROVIDER_NAME: "Pocket ID"
   OIDC_REDIRECT_URI: ""
   OIDC_REQUIRE_VERIFIED_EMAIL: "true"
   OIDC_ROLES_CLAIM: "groups"
@@ -442,7 +442,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
+        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -555,7 +555,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
+        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -648,7 +648,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
+        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
         checksum/nginx-config: e7a4dca5baf8d8e5de871a4963e28db2f27ddfb72782881d912844559a497c1d
       labels:
         app.kubernetes.io/name: securo
@@ -856,7 +856,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 304e89225ef24d15f813bd3c6c47163b194536e6bf8fb63ed25e8cb21be3a0b3
+        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo

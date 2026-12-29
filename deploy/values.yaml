@@ -103,6 +103,20 @@ config:
   # first knowledge-base upload. fastembed is lazy-imported and downloads a
   # ~120MB ONNX model to the agent-embedding-models PVC on first use, so an
   # unused knowledge base costs nothing.
+  #
+  # Sign-in with Pocket ID, the house's own passkey sign-in (homelab ADR-0292,
+  # ADR-0320), BESIDE the password, never instead of it: localAuthEnabled stays
+  # "true" (the chart's default). When Pocket ID is down the password works.
+  # Pocket ID lets only the group `house-admin` (the owner alone) use this
+  # client, and it is a public client with PKCE, so there is no secret; the
+  # client id is patched in by kustomization.yaml.
+  # Never an account of its own for a stranger (oidcAutoRegister), and the first
+  # sign-in connects the account whose address Pocket ID has marked as verified.
+  oidcEnabled: "true"
+  oidcProviderName: "Pocket ID"
+  oidcDiscoveryUrl: "https://id.local.luqmanlabs.com/.well-known/openid-configuration"
+  oidcAutoRegister: "false"
+  oidcExistingUserLinkMode: "verified_email"
 
 backend:
   image:

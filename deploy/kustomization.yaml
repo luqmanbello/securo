@@ -243,3 +243,16 @@ patches:
         value:
           secretRef:
             name: securo-postgres
+
+# --- Pocket ID's client id ---------------------------------------------------
+#
+# The chart carries OIDC_CLIENT_ID only in the Secret it generates, which
+# global.existingSecret switches off. It is a name, not a secret (the client is
+# public and proves itself with PKCE), so it goes into the ConfigMap.
+  - target:
+      kind: ConfigMap
+      name: securo-config
+    patch: |-
+      - op: add
+        path: /data/OIDC_CLIENT_ID
+        value: securo
