@@ -7,10 +7,13 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.account import Account
+from app.models.account_connection_link import AccountConnectionLink
 from app.models.bank_connection import BankConnection
 from app.providers.base import AccountData, ProviderUserActionRequired
 from app.providers.enable_banking import ACCOUNT_DETAILS_KEY, EnableBankingProvider
 from app.providers.psu import PsuContext, psu_present
+from app.services.account_service import close_account, reopen_account
 from app.services.connection_service import sync_connection
 
 USER = PsuContext(headers={"Psu-Ip-Address": "1.1.1.1", "Psu-User-Agent": "Firefox"})
@@ -428,3 +431,141 @@ async def test_sync_persists_credentials_the_provider_updated(
     stored = await session.get(BankConnection, conn.id)
     assert stored is not None and stored.credentials is not None
     assert stored.credentials[ACCOUNT_DETAILS_KEY] == {"acc-1": {"name": "Brukskonto"}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_feed_link", [False, True])
+@pytest.mark.parametrize("uid", ["acc-2", "acc-2-after-reconnect"])
+async def test_sync_skips_closed_account_requests_until_reopened(
+    eb_keys, session: AsyncSession, test_user, test_workspace, with_feed_link, uid,
+):
+    last_sync = datetime.now(timezone.utc) - timedelta(days=30)
+    workspace_id = test_workspace.id
+    user_id = test_user.id
+    conn = BankConnection(
+        user_id=user_id, workspace_id=workspace_id, provider="enable_banking",
+        external_id="sess-1", institution_name="Bank", status="active",
+        last_sync_at=last_sync, logo_url="https://example.test/logo",
+        credentials={"session_id": "sess-1"},
+    )
+    session.add(conn)
+    await session.flush()
+    account = Account(
+        user_id=user_id, workspace_id=workspace_id, connection_id=conn.id,
+        external_id="acc-2", stable_external_id="second-account-hash",
+        name="Second account", type="checking",
+        balance=Decimal("3.00"), currency="USD",
+    )
+    session.add(account)
+    await session.flush()
+    if with_feed_link:
+        session.add(AccountConnectionLink(
+            workspace_id=workspace_id, connection_id=conn.id, account_id=account.id,
+            external_id="acc-2", stable_external_id="second-account-hash",
+            is_primary_feed=True, last_synced_at=last_sync,
+        ))
+    conn_id, account_id = conn.id, account.id
+    await session.commit()
+    await close_account(session, account_id, workspace_id)
+
+    calls: list[httpx.Request] = []
+    bank_rejects_second_account = True
+    open_account_bank = _bank([])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        path = request.url.path
+        if path == "/sessions/sess-1":
+            return httpx.Response(200, json={"accounts_data": [
+                {"uid": "acc-1"}, {"uid": uid, "identification_hash": "second-account-hash"},
+            ]})
+        if path == f"/accounts/{uid}/details":
+            if bank_rejects_second_account:
+                return httpx.Response(400)
+            return httpx.Response(200, json={
+                "uid": uid, "currency": "USD", "display_name": "Second account",
+                "cash_account_type": "CACC",
+            })
+        if path == f"/accounts/{uid}/balances":
+            return httpx.Response(200, json={"balances": [
+                {"balance_type": "CLBD", "balance_amount": {"amount": "7.00", "currency": "USD"}},
+            ]})
+        if path.endswith("/transactions"):
+            return httpx.Response(200, json={"transactions": []})
+        return open_account_bank(request)
+
+    async def sync():
+        provider = EnableBankingProvider()
+        with _patch_client(provider, handler):
+            _, _, outcome = await sync_connection(
+                session, conn_id, workspace_id, user_id, provider=provider,
+            )
+        assert outcome == "refreshed"
+        await session.refresh(account)
+
+    await sync()
+
+    paths = {request.url.path for request in calls}
+    assert {"/accounts/acc-1/details", "/accounts/acc-1/balances",
+            "/accounts/acc-1/transactions"} <= paths
+    assert {path for path in paths if path.startswith(f"/accounts/{uid}/")} == set()
+    assert account.is_closed
+    assert account.balance == Decimal("3.00")
+
+    calls.clear()
+    bank_rejects_second_account = False
+    await reopen_account(session, account_id, workspace_id)
+    await sync()
+
+    paths = {request.url.path for request in calls}
+    assert {f"/accounts/{uid}/details", f"/accounts/{uid}/balances",
+            f"/accounts/{uid}/transactions"} <= paths
+    assert not account.is_closed
+    assert account.balance == Decimal("7.00")
+    transaction_request = next(
+        request for request in calls if request.url.path == f"/accounts/{uid}/transactions"
+    )
+    assert _window(transaction_request)[0] == last_sync.date() - timedelta(days=14)
+
+
+@pytest.mark.asyncio
+async def test_sync_does_not_skip_an_open_feed_sharing_a_closed_feeds_stable_id(eb_keys):
+    provider = EnableBankingProvider()
+    calls: list[str] = []
+    open_account_bank = _bank(calls)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/sessions/sess-1":
+            return httpx.Response(200, json={"accounts_data": [
+                {"uid": "acc-1", "identification_hash": "shared-hash"},
+                {"uid": "acc-2", "identification_hash": "shared-hash"},
+            ]})
+        if request.url.path == "/accounts/acc-2/details":
+            return httpx.Response(400)
+        return open_account_bank(request)
+
+    with _patch_client(provider, handler):
+        accounts = await provider.get_accounts(
+            _credentials(),
+            known_accounts={"old-acc-2": ("shared-hash", True)},
+        )
+
+    assert [account.external_id for account in accounts] == ["acc-1"]
+    assert provider.skipped_closed_account_ids == set()
+    assert "/accounts/acc-1/details" in calls
+
+
+@pytest.mark.asyncio
+async def test_sync_with_only_closed_feeds_checks_consent_without_fetching_details(eb_keys):
+    provider = EnableBankingProvider()
+    calls: list[str] = []
+
+    with _patch_client(provider, _bank(calls)):
+        accounts = await provider.get_accounts(
+            _credentials(),
+            known_accounts={"acc-1": (None, True)},
+        )
+
+    assert accounts == []
+    assert provider.skipped_closed_account_ids == {"acc-1"}
+    assert calls == ["/sessions/sess-1"]

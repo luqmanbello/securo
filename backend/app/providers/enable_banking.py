@@ -17,6 +17,7 @@ import logging
 import math
 import re
 import time
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
@@ -609,6 +610,32 @@ def _stable_account_id(raw: dict) -> Optional[str]:
     if isinstance(ident, str) and ident.strip():
         return ident.strip()
     return None
+
+
+def _closed_feed_uids(
+    uids: list[str],
+    incoming_stable_ids: dict[str, Optional[str]],
+    known_accounts: dict[str, tuple[Optional[str], bool]],
+) -> dict[str, str]:
+    """Map incoming closed UIDs to their stored UIDs, even after reauthorization."""
+    closed = {
+        uid: uid for uid in uids if uid in known_accounts and known_accounts[uid][1]
+    }
+    # Stable IDs can be shared by different feeds. Only use a unique match
+    # on both sides, and never override an exact UID match for an open feed.
+    stored_counts = Counter(stable_id for stable_id, _ in known_accounts.values())
+    incoming_counts = Counter(incoming_stable_ids.values())
+    listed_uids = set(uids)
+    rotated_closed = {
+        stable_id: uid
+        for uid, (stable_id, is_closed) in known_accounts.items()
+        if is_closed and uid not in listed_uids and stable_id is not None
+        and stored_counts[stable_id] == incoming_counts[stable_id] == 1
+    }
+    for uid, stable_id in incoming_stable_ids.items():
+        if uid not in known_accounts and stable_id in rotated_closed:
+            closed[uid] = rotated_closed[stable_id]
+    return closed
 
 
 _DISPLAY_FALLBACK_ASPSP_NAMES = frozenset({"bank"})
@@ -1354,7 +1381,12 @@ class EnableBankingProvider(BankProvider):
         # Fallback: `accounts` is a plain list of uid strings.
         return [a for a in (session_data.get("accounts") or []) if isinstance(a, str)]
 
-    async def get_accounts(self, credentials: dict) -> list[AccountData]:
+    async def get_accounts(
+        self,
+        credentials: dict,
+        *,
+        known_accounts: Optional[dict[str, tuple[Optional[str], bool]]] = None,
+    ) -> list[AccountData]:
         self._use_credentials(credentials)
         session_id = self._session_id(credentials)
         if not session_id:
@@ -1386,6 +1418,10 @@ class EnableBankingProvider(BankProvider):
             if isinstance(entry, dict)
             and (uid := entry.get("uid") or entry.get("account_uid"))
         }
+        closed_feeds = _closed_feed_uids(uids, stable_external_ids, known_accounts or {})
+        # Keep both the current UID and the stored UID out of fallback matching.
+        self.skipped_closed_account_ids = set(closed_feeds) | set(closed_feeds.values())
+        uids = [uid for uid in uids if uid not in closed_feeds]
         # A background sync names known accounts from the cached details:
         # banks cap unattended calls per endpoint (often 4 a day), and some do
         # not allow /details without the user at all. A user-present sync
