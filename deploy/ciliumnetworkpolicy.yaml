@@ -163,7 +163,7 @@ spec:
     # Finance directly when a user searches a ticker, not just from the
     # scheduled celery task). RFC1918 excluded so a stolen bank credential
     # cannot be used to pivot sideways into the LAN -- everything this pod
-    # may dial outside the cluster is public HTTPS.
+    # may dial outside the cluster is public HTTPS, and the one name below.
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:
@@ -174,6 +174,20 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # Pocket ID, the house's own sign-in: the backend trades the code for a token
+    # and reads its keys there. It answers behind Caddy (192.168.145.26), which
+    # serves every other name of the house too, so it takes two halves to hold this
+    # to the one name: Envoy refuses a TLS hello for any other (serverNames), and
+    # Caddy drops a request from the cluster whose Host is not the name in the hello
+    # (@cluster_other_name in homelab's Caddyfile).
+    - toCIDRSet:
+        - cidr: 192.168.145.26/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+          serverNames:
+            - id.local.luqmanlabs.com
 
 ---
 # celery-worker: no Service, never reached by anything -- ingress is
