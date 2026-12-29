@@ -450,7 +450,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -474,7 +474,7 @@ spec:
               memory: 256Mi
       containers:
         - name: backend
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - uvicorn
@@ -563,7 +563,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -587,7 +587,7 @@ spec:
               memory: 64Mi
       containers:
         - name: celery-beat
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - celery
@@ -657,7 +657,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: "ghcr.io/luqmanbello/securo-frontend@sha256:182801d3cac668faa789664ee03c2ed9af04c4ca69a50b99e3fb06100716b014"
+          image: "ghcr.io/luqmanbello/securo-frontend@sha256:433e573c45ad240842eda613abd3fa7139a9f6abc7f7dd8ea3d681f8352c3a4c"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -751,7 +751,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -775,7 +775,7 @@ spec:
               memory: 128Mi
       containers:
         - name: mcp-server
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - uvicorn
@@ -864,7 +864,7 @@ spec:
     spec:
       initContainers:
         - name: wait-for-schema
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -888,7 +888,7 @@ spec:
               memory: 256Mi
       containers:
         - name: celery-worker
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - celery
@@ -1043,7 +1043,7 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: securo-migration-f6385e3a00
+  name: securo-migration-45374a6914
   labels:
     helm.sh/chart: securo-0.27.0
     app.kubernetes.io/name: securo
@@ -1062,7 +1062,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migration
-          image: "ghcr.io/luqmanbello/securo-backend@sha256:cea158608d744e9d37ee16d73880b474e969091a816765475db4a361bdf8882c"
+          image: "ghcr.io/luqmanbello/securo-backend@sha256:0f21a90811985995d817a75ef2135badb1daa17ec3f4bf7eb8c20fe299e4f3a5"
           imagePullPolicy: IfNotPresent
           command:
             - sh
