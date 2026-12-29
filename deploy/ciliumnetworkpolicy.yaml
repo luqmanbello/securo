@@ -176,8 +176,10 @@ spec:
               protocol: TCP
     # Pocket ID, the house's own sign-in: the backend trades the code for a token
     # and reads its keys there. It answers behind Caddy (192.168.145.26), which
-    # serves every other name of the house too, so serverNames holds this to the
-    # one name: Envoy refuses a TLS hello for any other.
+    # serves every other name of the house too, so it takes two halves to hold this
+    # to the one name: Envoy refuses a TLS hello for any other (serverNames), and
+    # Caddy drops a request from the cluster whose Host is not the name in the hello
+    # (@cluster_other_name in homelab's Caddyfile).
     - toCIDRSet:
         - cidr: 192.168.145.26/32
       toPorts:

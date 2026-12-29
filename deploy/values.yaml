@@ -110,13 +110,15 @@ config:
   # Pocket ID lets only the group `house-admin` (the owner alone) use this
   # client, and it is a public client with PKCE, so there is no secret; the
   # client id is patched in by kustomization.yaml.
-  # Never an account of its own for a stranger (oidcAutoRegister), and the first
-  # sign-in connects the account whose address Pocket ID has marked as verified.
+  # Nobody gets an account by signing in (oidcAutoRegister), and nobody is matched
+  # by an e-mail address (oidcExistingUserLinkMode): the owner's account carries his
+  # Pocket ID user, written into its row once by hand on 2026-12-29, and any other
+  # one is refused. How: services/pocket-id/README.md in luqmanbello/homelab.
   oidcEnabled: "true"
   oidcProviderName: "Pocket ID"
   oidcDiscoveryUrl: "https://id.local.luqmanlabs.com/.well-known/openid-configuration"
   oidcAutoRegister: "false"
-  oidcExistingUserLinkMode: "verified_email"
+  oidcExistingUserLinkMode: "disabled"
 
 backend:
   image:

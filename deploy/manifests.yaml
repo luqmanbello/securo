@@ -57,7 +57,7 @@ data:
   OIDC_AUTO_REGISTER: "false"
   OIDC_DISCOVERY_URL: "https://id.local.luqmanlabs.com/.well-known/openid-configuration"
   OIDC_ENABLED: "true"
-  OIDC_EXISTING_USER_LINK_MODE: "verified_email"
+  OIDC_EXISTING_USER_LINK_MODE: "disabled"
   OIDC_PROVIDER_NAME: "Pocket ID"
   OIDC_REDIRECT_URI: ""
   OIDC_REQUIRE_VERIFIED_EMAIL: "true"
@@ -442,7 +442,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
+        checksum/config: 6b8e13518c619e7a8dee73a5af5bd66dbe5633df7e0dd5748def83411cfa6ae4
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -555,7 +555,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
+        checksum/config: 6b8e13518c619e7a8dee73a5af5bd66dbe5633df7e0dd5748def83411cfa6ae4
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
@@ -648,7 +648,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
+        checksum/config: 6b8e13518c619e7a8dee73a5af5bd66dbe5633df7e0dd5748def83411cfa6ae4
         checksum/nginx-config: e7a4dca5baf8d8e5de871a4963e28db2f27ddfb72782881d912844559a497c1d
       labels:
         app.kubernetes.io/name: securo
@@ -856,7 +856,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 512413be04d5ab8a16e723abe88ea5d16df55509ec4b325591a2b287a2553886
+        checksum/config: 6b8e13518c619e7a8dee73a5af5bd66dbe5633df7e0dd5748def83411cfa6ae4
       labels:
         app.kubernetes.io/name: securo
         app.kubernetes.io/instance: securo
